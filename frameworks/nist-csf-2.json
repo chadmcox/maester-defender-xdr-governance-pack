@@ -83,6 +83,14 @@
     {
       "Id": "RS.MI-01",
       "Function": "Respond"
+    },
+    {
+      "Id": "GV.RR-02",
+      "Function": "Govern"
+    },
+    {
+      "Id": "ID.IM-02",
+      "Function": "Identify"
     }
   ]
 }

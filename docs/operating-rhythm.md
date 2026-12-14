@@ -5,8 +5,9 @@ The pack produces evidence; governance comes from acting on it on a fixed cadenc
 | Cadence | Who | What | Pack evidence |
 |---|---|---|---|
 | **Daily** | SOC lead | Incident queue triage SLA; sensor and Defender for Identity health | XDRG.OPS.001, XDRG.EDR.001, XDRG.MDI.001 |
-| **Weekly** | Security engineering | Secure Score change, failing secure configurations, ASR audit-to-block, exploitable critical CVEs, phish delivered, custom detection failures, onboarding gaps | XDRG.SS.001/002, XDRG.EDR.002–005, XDRG.TVM.001, XDRG.MDO.002, XDRG.OPS.002/003 |
-| **Monthly** | Security manager | Scorecard to leadership (Maester HTML report + trend), exceptions review (skipped Secure Score controls), detection tuning | All; skipped rows in XDRG.SS.001 |
+| **Weekly** | Security engineering | Secure Score change, failing secure configurations, ASR audit-to-block, exploitable critical CVEs, phish delivered, auto-disabled custom detections, onboarding gaps | XDRG.SS.001/002, XDRG.EDR.002–005, XDRG.TVM.001, XDRG.MDO.002, XDRG.OPS.002/003 |
+| **Monthly** | Security manager | Scorecard to leadership (Maester HTML report + trend), exceptions review (skipped Secure Score controls) | All; skipped rows in XDRG.SS.001 |
+| **Monthly** | Detection engineering lead | Custom detection review: broken, noisy, silent, orphaned and overdue rules; ATT&CK coverage (see `custom-detection-review.md`) | XDRG.OPS.003–006 (`-Tag DetectionReview`) |
 | **Quarterly** | CISO / control owners | Privileged access review, preset policy and Defender for Office review, re-baseline against new CIS/SCuBA versions, close gaps in the crosswalk | XDRG.GOV.001, XDRG.MDO.001, `tools/Get-XdrgCoverage.ps1` |
 
 ## Exceptions

@@ -1,19 +1,114 @@
 {
   "GlobalSettings": {
-    "Xdrg.TvmCategories": ["Security controls", "Accounts", "OS", "Network"],
-    "Xdrg.SecureScoreServices": []
+    "Xdrg.TvmCategories": [
+      "Security controls",
+      "Accounts",
+      "OS",
+      "Network"
+    ],
+    "Xdrg.SecureScoreServices": [],
+    "Xdrg.DetectionLookbackDays": 90
   },
   "TestSettings": [
-    { "Id": "XDRG.EDR.001", "Parameters": { "MaxUnhealthyPercent": 2, "LookbackDays": 7 } },
-    { "Id": "XDRG.EDR.002", "Parameters": { "MaxNotOnboardedPercent": 5 } },
-    { "Id": "XDRG.EDR.003", "Parameters": { "MaxFailingPercent": 5 } },
-    { "Id": "XDRG.EDR.004", "Parameters": { "MaxAuditDevices": 0, "ExcludedAuditActionTypes": [] } },
-    { "Id": "XDRG.TVM.001", "Parameters": { "RemediationSlaDays": 14, "MaxExposedDevices": 0 } },
-    { "Id": "XDRG.MDO.002", "Parameters": { "MaxDeliveredPhish": 10 } },
-    { "Id": "XDRG.MDI.001", "Parameters": { "FailAtSeverity": "medium" } },
-    { "Id": "XDRG.SS.002",  "Parameters": { "TargetPercent": 70, "MaxDropPoints": 5, "ComparisonDays": 30 } },
-    { "Id": "XDRG.OPS.001", "Parameters": { "HighSlaHours": 4, "MediumSlaHours": 24 } },
-    { "Id": "XDRG.OPS.002", "Parameters": { "HighSlaDays": 3, "MediumSlaDays": 7, "LowSlaDays": 30 } },
-    { "Id": "XDRG.GOV.001", "Parameters": { "MaxSecurityAdministrators": 4 } }
+    {
+      "Id": "XDRG.EDR.001",
+      "Parameters": {
+        "MaxUnhealthyPercent": 2,
+        "LookbackDays": 7
+      }
+    },
+    {
+      "Id": "XDRG.EDR.002",
+      "Parameters": {
+        "MaxNotOnboardedPercent": 5
+      }
+    },
+    {
+      "Id": "XDRG.EDR.003",
+      "Parameters": {
+        "MaxFailingPercent": 5
+      }
+    },
+    {
+      "Id": "XDRG.EDR.004",
+      "Parameters": {
+        "MaxAuditDevices": 0,
+        "ExcludedAuditActionTypes": []
+      }
+    },
+    {
+      "Id": "XDRG.TVM.001",
+      "Parameters": {
+        "RemediationSlaDays": 14,
+        "MaxExposedDevices": 0
+      }
+    },
+    {
+      "Id": "XDRG.MDO.002",
+      "Parameters": {
+        "MaxDeliveredPhish": 10
+      }
+    },
+    {
+      "Id": "XDRG.MDI.001",
+      "Parameters": {
+        "FailAtSeverity": "medium"
+      }
+    },
+    {
+      "Id": "XDRG.SS.002",
+      "Parameters": {
+        "TargetPercent": 70,
+        "MaxDropPoints": 5,
+        "ComparisonDays": 30
+      }
+    },
+    {
+      "Id": "XDRG.OPS.001",
+      "Parameters": {
+        "HighSlaHours": 4,
+        "MediumSlaHours": 24
+      }
+    },
+    {
+      "Id": "XDRG.OPS.002",
+      "Parameters": {
+        "HighSlaDays": 3,
+        "MediumSlaDays": 7,
+        "LowSlaDays": 30
+      }
+    },
+    {
+      "Id": "XDRG.GOV.001",
+      "Parameters": {
+        "MaxSecurityAdministrators": 4
+      }
+    },
+    {
+      "Id": "XDRG.OPS.003",
+      "Parameters": {
+        "MaxDisabledDays": 90
+      }
+    },
+    {
+      "Id": "XDRG.OPS.004",
+      "Parameters": {
+        "ReviewIntervalDays": 180,
+        "HighImpactReviewIntervalDays": 90,
+        "RequireMitre": true,
+        "RequireRecommendedActions": true,
+        "CheckOwnerAccount": true
+      }
+    },
+    {
+      "Id": "XDRG.OPS.005",
+      "Parameters": {
+        "MaxNoisePercent": 50,
+        "MinClassifiedAlerts": 10,
+        "MaxAlertsPerDay": 25,
+        "MaxUnclassifiedResolvedPercent": 20,
+        "SilentRuleResult": "Investigate"
+      }
+    }
   ]
 }

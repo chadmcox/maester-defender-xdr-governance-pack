@@ -91,3 +91,91 @@ function Get-XdrgSecureScoreMap {
     foreach ($p in $json.Mappings.PSObject.Properties) { $map[$p.Name] = $p.Value }
     return $map
 }
+
+#region Custom detection rules
+
+function Get-XdrgDetectionRule {
+    <#
+    .SYNOPSIS
+        List Defender XDR custom detection rules (GET /security/rules/detectionRules).
+    .NOTES
+        v1.0 since October 2026. isEnabled, lastRunDetails, detectorId, schedule.period,
+        alertTemplate.category and alertTemplate.mitreTechniques were removed on 2026-10-01;
+        use status, schedule.frequency and alertTemplate.tactics instead.
+    #>
+    [CmdletBinding()]
+    param([ValidateSet('v1.0', 'beta')] [string] $ApiVersion = 'v1.0')
+    return , @(Invoke-XdrgGraph -RelativeUri 'security/rules/detectionRules' -ApiVersion $ApiVersion)
+}
+
+function ConvertFrom-XdrgDuration {
+    <# .SYNOPSIS Convert an ISO 8601 duration (PT1H, P1D, PT0S) to a TimeSpan, or $null. #>
+    [CmdletBinding()]
+    param([string] $Value)
+    if ([string]::IsNullOrWhiteSpace($Value)) { return $null }
+    try { return [System.Xml.XmlConvert]::ToTimeSpan($Value) } catch { return $null }
+}
+
+function Get-XdrgRuleTechnique {
+    <# .SYNOPSIS MITRE techniques and sub-techniques mapped in a rule's alert template tactics. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] $Rule)
+    $out = [System.Collections.Generic.List[string]]::new()
+    foreach ($t in @($Rule.detectionAction.alertTemplate.tactics)) {
+        if (-not $t) { continue }
+        foreach ($tech in @($t.techniques)) {
+            if (-not $tech) { continue }
+            if ($tech.technique) { $out.Add([string]$tech.technique) }
+            foreach ($s in @($tech.subTechniques)) { if ($s) { $out.Add([string]$s) } }
+        }
+        if (-not @($t.techniques).Count -and $t.tactic) { $out.Add("tactic:$($t.tactic)") }
+    }
+    return , @($out | Select-Object -Unique)
+}
+
+function Get-XdrgRuleAutomatedAction {
+    <# .SYNOPSIS Names of the automated response actions a rule takes (isolateDevices, disableUsers, ...). #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] $Rule)
+    $names = [System.Collections.Generic.List[string]]::new()
+    $set = $Rule.detectionAction.automatedActions
+    if ($set -is [System.Collections.IDictionary]) {
+        foreach ($k in $set.Keys) {
+            if ($k -like '@odata*') { continue }
+            if (@($set[$k] | Where-Object { $_ }).Count -gt 0) { $names.Add([string]$k) }
+        }
+    }
+    foreach ($a in @($Rule.detectionAction.responseActions)) {
+        if ($a -and $a['@odata.type']) { $names.Add(([string]$a['@odata.type']) -replace '#microsoft.graph.security.', '') }
+    }
+    return , @($names | Select-Object -Unique)
+}
+
+function Get-XdrgCustomDetectionAlert {
+    <#
+    .SYNOPSIS
+        Alerts raised by custom detections in the last N days (GET /security/alerts_v2).
+    #>
+    [CmdletBinding()]
+    param([ValidateRange(1, 180)] [int] $LookbackDays = 90)
+    $since = (Get-Date).ToUniversalTime().AddDays(-$LookbackDays).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $uri   = "security/alerts_v2?`$filter=detectionSource eq 'customDetection' and createdDateTime ge $since&`$top=1000"
+    return , @(Invoke-XdrgGraph -RelativeUri $uri -MaxPages 200)
+}
+
+function Test-XdrgAlertFromRule {
+    <#
+    .SYNOPSIS
+        True when an alert was raised by the rule: matched on detectorId = rule id, or on the
+        alert template title, where {{Column}} placeholders match any text.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] $Alert, [Parameter(Mandatory)] $Rule)
+    if ($Alert.detectorId -and [string]$Alert.detectorId -eq [string]$Rule.id) { return $true }
+    $title = [string]$Rule.detectionAction.alertTemplate.title
+    if ([string]::IsNullOrWhiteSpace($title)) { $title = [string]$Rule.displayName }
+    $parts = [regex]::Split($title, '\{\{[^}]*\}\}') | ForEach-Object { [regex]::Escape($_) }
+    return ([string]$Alert.title -match ('^' + ($parts -join '.*') + '$'))
+}
+
+#endregion

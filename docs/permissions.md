@@ -7,7 +7,9 @@ Run Maester as an Entra ID app registration (workload identity federation from G
 | `ThreatHunting.Read.All` | XDRG.EDR.001–005, XDRG.TVM.001, XDRG.MDO.002 (Advanced Hunting via `POST /security/runHuntingQuery`) |
 | `SecurityEvents.Read.All` | XDRG.SS.001, XDRG.SS.002 (Secure Score) |
 | `SecurityIncident.Read.All` | XDRG.OPS.001, XDRG.OPS.002 |
-| `CustomDetection.Read.All` | XDRG.OPS.003 (beta API) |
+| `CustomDetection.Read.All` | XDRG.OPS.003–006 |
+| `SecurityAlert.Read.All` | XDRG.OPS.005 (custom detection alerts) |
+| `User.Read.All` | XDRG.OPS.004 (rule owner is an active account) |
 | `SecurityIdentitiesHealth.Read.All` | XDRG.MDI.001 (beta API) |
 | `RoleManagement.Read.Directory` | XDRG.GOV.001 |
 | Maester's own baseline permissions | Built-in Maester tests – see the Maester installation guide |
@@ -21,5 +23,5 @@ Exchange Online app-only authentication needs a certificate; it cannot use the G
 ## Notes
 
 - **Advanced Hunting quotas.** Queries are summarised and time-bounded, but large tenants should stagger runs or raise lookback windows carefully. Advanced Hunting keeps 30 days of data.
-- **Beta APIs.** Custom detection rules and Defender for Identity health issues are beta endpoints and may change.
+- **Beta APIs.** Defender for Identity health issues is a beta endpoint and may change. Custom detection rules use v1.0; the properties `isEnabled`, `lastRunDetails`, `detectorId`, `schedule.period`, `alertTemplate.category` and `alertTemplate.mitreTechniques` were removed on 1 October 2026 and are not used.
 - **Licensing.** Tests declare `License = 'DEFENDER_XDR'` or `ATP_ENTERPRISE`, so Maester skips them (rather than failing them) in tenants without the product.

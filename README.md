@@ -2,7 +2,7 @@
 
 A custom test suite for [Maester](https://maester.dev) 3.x that turns Microsoft Defender XDR into **governance evidence**. It combines Microsoft Graph, Advanced Hunting (KQL) and Microsoft Secure Score. Every result is mapped to **NIST CSF 2.0, NIST SP 800-53 r5, CIS Controls v8.1, CISA SCuBA, the NSA/CISA Top Ten Misconfigurations, the Microsoft cloud security benchmark** and the **Microsoft Defender security operations guides**.
 
-> Status: **0.1.0 – starter**. 15 tests are mapped to 15 of 25 baseline requirements, and 5 more requirements point to built-in Maester tests. Validate against a test tenant before relying on the results.
+> Status: **0.2.0 – starter**. 18 tests are mapped to 17 of 27 baseline requirements, and 4 more requirements point to built-in Maester tests. Validate against a test tenant before relying on the results.
 
 ## How it works
 
@@ -36,10 +36,13 @@ Maester report       ──►  results grouped by requirement, with every relat
 | XDRG.SS.002 | Secure Score meets target, no regression | Graph `secureScores` |
 | XDRG.OPS.001 | High/medium incidents triaged within SLA | Graph `security/incidents` |
 | XDRG.OPS.002 | Open incidents resolved within SLA | Graph `security/incidents` |
-| XDRG.OPS.003 | Custom detection rules run without failures | Graph `security/rules/detectionRules` (beta) |
+| XDRG.OPS.003 | Custom detection rules active: none auto-disabled or abandoned | Graph `security/rules/detectionRules` |
+| XDRG.OPS.004 | Custom detection rules documented, owned, MITRE-mapped and reviewed (family) | Graph `security/rules/detectionRules`, `users` |
+| XDRG.OPS.005 | Custom detection rules tuned: noise rate, volume, classification, silent rules (family) | Graph `security/alerts_v2` |
+| XDRG.OPS.006 | Custom detection inventory and ATT&CK tactic coverage (Info) | Graph `security/rules/detectionRules` |
 | XDRG.GOV.001 | Security Administrator assignments limited | Graph `roleManagement/directory/roleAssignments` |
 
-The full requirement-by-framework table is in [docs/crosswalk.md](docs/crosswalk.md).
+The full requirement-by-framework table is in [docs/crosswalk.md](docs/crosswalk.md). The custom detection review process and the `Owner:` / `Reviewed:` description conventions are in [docs/custom-detection-review.md](docs/custom-detection-review.md).
 
 ## Quick start
 
@@ -53,6 +56,7 @@ Get-MtTest -Path ./custom                       # validates the pack; no connect
 Connect-Maester -Service Graph, ExchangeOnline  # add the Graph scopes in docs/permissions.md
 Invoke-Maester -Path .                          # built-in tests + this pack
 Invoke-Maester -Path . -Suite XDRG              # this pack only
+Invoke-Maester -Path . -Tag DetectionReview     # custom detection review only
 ```
 
 Keep the pack at `custom/xdr-governance`. Maester discovers tests up to three folders deep, and the pack's tests sit one level below its root.
@@ -67,6 +71,7 @@ All thresholds are test parameters. Set them in `maester-config.json` under `Tes
 |---|---|---|
 | `Xdrg.TvmCategories` | Security controls, Accounts, OS, Network | XDRG.EDR.003 |
 | `Xdrg.SecureScoreServices` | all | XDRG.SS.001 (for example `["MDATP","MDO"]`) |
+| `Xdrg.DetectionLookbackDays` | 90 | XDRG.OPS.005 |
 
 Map Secure Score controls to specific requirements in [`helpers/securescore-map.json`](helpers/securescore-map.json). Use `tools/Export-XdrgSecureScoreControls.ps1` to list your tenant's control ids.
 
@@ -76,7 +81,7 @@ Map Secure Score controls to specific requirements in [`helpers/securescore-map.
 ./custom/xdr-governance/tools/Get-XdrgCoverage.ps1 | Format-Table
 ```
 
-Lists every requirement as **Covered**, **Built-in only** or **Gap**. Open gaps in 0.1.0: EDR-06 (EDR in block mode / network protection), MDI-02 (sensor coverage), MDCA-01, OPS-04 (AIR level), LOG-01 (SIEM streaming), GOV-04 (Unified RBAC).
+Lists every requirement as **Covered**, **Built-in only** or **Gap**. Open gaps in 0.2.0: EDR-06 (EDR in block mode / network protection), MDI-02 (sensor coverage), MDCA-01, OPS-04 (AIR level), LOG-01 (SIEM streaming), GOV-04 (Unified RBAC).
 
 ## Adding a test
 

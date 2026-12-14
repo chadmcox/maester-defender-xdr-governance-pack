@@ -25,9 +25,11 @@ Generated from `frameworks/xdrg.json`. Each pack test names one `xdrg` requireme
 | MDCA-01 | Cloud apps | Defender for Cloud Apps app connectors and discovery are configured | **Gap** |  | SI-4, CM-8 | ID.AM-02 | 2.1 |  |  | LT-1 |  |
 | OPS-01 | Operations | High and medium incidents are triaged within the SLA | XDRG.OPS.001 |  | IR-4, IR-5 | RS.MA-02, RS.MA-03 | 17.4 |  |  | IR-5 | daily-incident-queue |
 | OPS-02 | Operations | Open incidents are resolved within the SLA | XDRG.OPS.002 |  | IR-4 | RS.MA-01, RS.MI-01 |  |  |  | IR-6 | daily-incident-queue |
-| OPS-03 | Operations | Enabled custom detection rules run without failures | XDRG.OPS.003 |  | SI-4, CA-7 | DE.AE-02 |  |  |  | LT-1 | monthly-detection-tuning |
+| OPS-03 | Operations | Custom detection rules are active: none auto-disabled or abandoned while disabled | XDRG.OPS.003 |  | SI-4, CA-7 | DE.AE-02 | 13.1 |  |  | LT-1 | monthly-detection-tuning |
 | OPS-04 | Operations | Automated investigation and response runs at full remediation | **Gap** |  | IR-4 | RS.MI-01 |  |  |  | IR-6 |  |
 | OPS-05 | Operations | Incident email notification rules reach a monitored mailbox | **Gap** | CISA.MS.DEFENDER.5.2 | IR-6 | DE.AE-06 |  | MS.DEFENDER.5.2 |  |  |  |
+| OPS-06 | Operations | Custom detection rules are documented, owned, mapped to MITRE ATT&CK and reviewed on schedule | XDRG.OPS.004, XDRG.OPS.006 |  | SI-4, CM-3, CA-7 | DE.AE-02, GV.RR-02, ID.IM-02 | 13.1 |  |  | LT-1 | monthly-detection-tuning |
+| OPS-07 | Operations | Custom detection rules are tuned: false-positive rate, alert volume and classification within tolerance | XDRG.OPS.005 |  | SI-4, IR-4, AU-6 | DE.AE-02, ID.IM-02 | 13.11 |  |  | LT-1 | monthly-detection-tuning |
 | LOG-01 | Logging | Defender XDR data is streamed to the SIEM with the required retention | **Gap** |  | AU-6, AU-11 | DE.AE-03 | 8.11 |  |  | LT-5 |  |
 
 Framework keys without a framework file in this pack (`nist-800-53-r5`, `cisa-scuba`) are resolved by Maester itself or written to the result as-is.
