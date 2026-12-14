@@ -1,0 +1,52 @@
+name: Maester - Defender XDR Governance
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'   # Mondays 06:00 UTC
+
+permissions:
+  id-token: write   # OIDC federation to the Entra app registration
+  contents: read
+
+jobs:
+  maester:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the pack
+        uses: actions/checkout@v4
+        with:
+          path: pack
+
+      - name: Sign in to Microsoft Entra (workload identity federation)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Run Maester with the XDRG pack
+        shell: pwsh
+        run: |
+          Install-Module Maester, Microsoft.Graph.Authentication -Scope CurrentUser -Force -AllowClobber
+
+          $token = az account get-access-token --resource-type ms-graph --query accessToken -o tsv
+          Connect-MgGraph -AccessToken (ConvertTo-SecureString $token -AsPlainText -Force) -NoWelcome
+
+          # Lay out a Maester folder with this pack as a custom suite.
+          New-Item -ItemType Directory -Path ./maester/custom/xdr-governance -Force | Out-Null
+          Get-ChildItem ./pack -Exclude '.git', '.github', 'tools', 'docs' |
+            Copy-Item -Destination ./maester/custom/xdr-governance -Recurse -Force
+          Copy-Item ./pack/maester-config.sample.json ./maester/maester-config.json
+
+          Set-Location ./maester
+          # Exchange Online tests (XDRG.MDO.001 and the built-in CISA/ORCA suites) are skipped
+          # unless you also connect Exchange Online with certificate-based app authentication.
+          Invoke-Maester -Path . -OutputFolder ./test-results -NonInteractive
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maester-xdrg-results
+          path: maester/test-results

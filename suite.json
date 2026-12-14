@@ -1,0 +1,15 @@
+{
+  "Id": "XDRG",
+  "Name": "Defender XDR Governance Pack",
+  "Source": "Custom",
+  "Tags": ["XDRG", "DefenderXDR"],
+  "RequiresMaester": "3.0",
+  "Frameworks": [
+    { "Key": "xdrg", "Version": "0.1.0" },
+    { "Key": "nist-csf-2", "Version": "2.0" },
+    { "Key": "nsa-cisa-top10", "Version": "AA23-278A" },
+    { "Key": "ms-mcsb", "Version": "1.0" },
+    { "Key": "cis-controls-v8", "Version": "8.1" },
+    { "Key": "ms-secops", "Version": "2026.12" }
+  ]
+}

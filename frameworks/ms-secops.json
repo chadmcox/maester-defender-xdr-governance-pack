@@ -1,0 +1,32 @@
+{
+  "Framework": "ms-secops",
+  "Name": "Microsoft Defender security operations guides (task labels defined by this pack)",
+  "Version": "2026.12",
+  "Url": "https://learn.microsoft.com/defender-xdr/",
+  "Requirements": [
+    {
+      "Id": "daily-incident-queue",
+      "Cadence": "Daily"
+    },
+    {
+      "Id": "daily-sensor-health",
+      "Cadence": "Daily"
+    },
+    {
+      "Id": "weekly-secure-score",
+      "Cadence": "Weekly"
+    },
+    {
+      "Id": "weekly-device-discovery",
+      "Cadence": "Weekly"
+    },
+    {
+      "Id": "weekly-email-threats",
+      "Cadence": "Weekly"
+    },
+    {
+      "Id": "monthly-detection-tuning",
+      "Cadence": "Monthly"
+    }
+  ]
+}

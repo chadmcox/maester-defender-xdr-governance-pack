@@ -1,0 +1,53 @@
+{
+  "Framework": "cis-controls-v8",
+  "Name": "CIS Critical Security Controls v8.1 (safeguard IDs only; text is licensed by CIS)",
+  "Version": "8.1",
+  "Url": "https://www.cisecurity.org/controls",
+  "Requirements": [
+    {
+      "Id": "1.1"
+    },
+    {
+      "Id": "1.2"
+    },
+    {
+      "Id": "2.1"
+    },
+    {
+      "Id": "4.1"
+    },
+    {
+      "Id": "5.4"
+    },
+    {
+      "Id": "6.8"
+    },
+    {
+      "Id": "7.7"
+    },
+    {
+      "Id": "8.2"
+    },
+    {
+      "Id": "8.11"
+    },
+    {
+      "Id": "9.7"
+    },
+    {
+      "Id": "10.1"
+    },
+    {
+      "Id": "10.5"
+    },
+    {
+      "Id": "10.7"
+    },
+    {
+      "Id": "13.2"
+    },
+    {
+      "Id": "17.4"
+    }
+  ]
+}

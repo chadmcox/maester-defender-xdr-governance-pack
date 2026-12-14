@@ -1,0 +1,5 @@
+{
+  "_comment": "Maps Microsoft Secure Score control profile ids (GET /security/secureScoreControlProfiles -> id) to xdrg requirements, as 'xdrg:<RequirementId>'. Unmapped controls inherit the family default (xdrg:GOV-02). Fill this in from your own tenant: run tools/Export-XdrgSecureScoreControls.ps1 to list every control id, then add one line per control you want mapped.",
+  "_example": { "<secureScoreControlProfileId>": "xdrg:EDR-05" },
+  "Mappings": {}
+}

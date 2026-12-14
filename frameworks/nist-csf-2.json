@@ -1,0 +1,88 @@
+{
+  "Framework": "nist-csf-2",
+  "Name": "NIST Cybersecurity Framework 2.0 (subcategories in scope for this pack)",
+  "Version": "2.0",
+  "Url": "https://www.nist.gov/cyberframework",
+  "Requirements": [
+    {
+      "Id": "GV.OV-03",
+      "Function": "Govern"
+    },
+    {
+      "Id": "ID.AM-01",
+      "Function": "Identify"
+    },
+    {
+      "Id": "ID.AM-02",
+      "Function": "Identify"
+    },
+    {
+      "Id": "ID.RA-01",
+      "Function": "Identify"
+    },
+    {
+      "Id": "ID.IM-01",
+      "Function": "Identify"
+    },
+    {
+      "Id": "PR.AA-05",
+      "Function": "Protect"
+    },
+    {
+      "Id": "PR.PS-01",
+      "Function": "Protect"
+    },
+    {
+      "Id": "PR.PS-02",
+      "Function": "Protect"
+    },
+    {
+      "Id": "PR.PS-04",
+      "Function": "Protect"
+    },
+    {
+      "Id": "PR.PS-05",
+      "Function": "Protect"
+    },
+    {
+      "Id": "DE.CM-01",
+      "Function": "Detect"
+    },
+    {
+      "Id": "DE.CM-03",
+      "Function": "Detect"
+    },
+    {
+      "Id": "DE.CM-09",
+      "Function": "Detect"
+    },
+    {
+      "Id": "DE.AE-02",
+      "Function": "Detect"
+    },
+    {
+      "Id": "DE.AE-03",
+      "Function": "Detect"
+    },
+    {
+      "Id": "DE.AE-06",
+      "Function": "Detect"
+    },
+    {
+      "Id": "RS.MA-01",
+      "Function": "Respond"
+    },
+    {
+      "Id": "RS.MA-02",
+      "Function": "Respond"
+    },
+    {
+      "Id": "RS.MA-03",
+      "Function": "Respond"
+    },
+    {
+      "Id": "RS.MI-01",
+      "Function": "Respond"
+    }
+  ]
+}

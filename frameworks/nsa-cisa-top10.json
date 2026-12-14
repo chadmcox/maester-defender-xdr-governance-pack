@@ -1,0 +1,48 @@
+{
+  "Framework": "nsa-cisa-top10",
+  "Name": "NSA and CISA Top Ten Cybersecurity Misconfigurations (AA23-278A)",
+  "Version": "AA23-278A",
+  "Url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-278a",
+  "Requirements": [
+    {
+      "Id": "1",
+      "Title": "Default configurations of software and applications"
+    },
+    {
+      "Id": "2",
+      "Title": "Improper separation of user/administrator privilege"
+    },
+    {
+      "Id": "3",
+      "Title": "Insufficient internal network monitoring"
+    },
+    {
+      "Id": "4",
+      "Title": "Lack of network segmentation"
+    },
+    {
+      "Id": "5",
+      "Title": "Poor patch management"
+    },
+    {
+      "Id": "6",
+      "Title": "Bypass of system access controls"
+    },
+    {
+      "Id": "7",
+      "Title": "Weak or misconfigured multifactor authentication (MFA) methods"
+    },
+    {
+      "Id": "8",
+      "Title": "Insufficient access control lists (ACLs) on network shares and services"
+    },
+    {
+      "Id": "9",
+      "Title": "Poor credential hygiene"
+    },
+    {
+      "Id": "10",
+      "Title": "Unrestricted code execution"
+    }
+  ]
+}

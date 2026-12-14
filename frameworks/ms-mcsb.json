@@ -1,0 +1,68 @@
+{
+  "Framework": "ms-mcsb",
+  "Name": "Microsoft cloud security benchmark (controls in scope for this pack)",
+  "Version": "1.0",
+  "Url": "https://learn.microsoft.com/security/benchmark/azure/overview",
+  "Requirements": [
+    {
+      "Id": "AM-1",
+      "Domain": "Asset management"
+    },
+    {
+      "Id": "ES-1",
+      "Domain": "Endpoint security"
+    },
+    {
+      "Id": "ES-2",
+      "Domain": "Endpoint security"
+    },
+    {
+      "Id": "GS-10",
+      "Domain": "Governance and strategy"
+    },
+    {
+      "Id": "IR-5",
+      "Domain": "Incident response"
+    },
+    {
+      "Id": "IR-6",
+      "Domain": "Incident response"
+    },
+    {
+      "Id": "LT-1",
+      "Domain": "Logging and threat detection"
+    },
+    {
+      "Id": "LT-2",
+      "Domain": "Logging and threat detection"
+    },
+    {
+      "Id": "LT-3",
+      "Domain": "Logging and threat detection"
+    },
+    {
+      "Id": "LT-5",
+      "Domain": "Logging and threat detection"
+    },
+    {
+      "Id": "PA-1",
+      "Domain": "Privileged access"
+    },
+    {
+      "Id": "PA-7",
+      "Domain": "Privileged access"
+    },
+    {
+      "Id": "PV-1",
+      "Domain": "Posture and vulnerability management"
+    },
+    {
+      "Id": "PV-2",
+      "Domain": "Posture and vulnerability management"
+    },
+    {
+      "Id": "PV-6",
+      "Domain": "Posture and vulnerability management"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# Permissions
+
+Run Maester as an Entra ID app registration (workload identity federation from GitHub Actions or Azure DevOps, or a certificate). Grant **application** permissions and admin consent. Every permission below is read-only.
+
+| Permission (Microsoft Graph, application) | Used by |
+|---|---|
+| `ThreatHunting.Read.All` | XDRG.EDR.001–005, XDRG.TVM.001, XDRG.MDO.002 (Advanced Hunting via `POST /security/runHuntingQuery`) |
+| `SecurityEvents.Read.All` | XDRG.SS.001, XDRG.SS.002 (Secure Score) |
+| `SecurityIncident.Read.All` | XDRG.OPS.001, XDRG.OPS.002 |
+| `CustomDetection.Read.All` | XDRG.OPS.003 (beta API) |
+| `SecurityIdentitiesHealth.Read.All` | XDRG.MDI.001 (beta API) |
+| `RoleManagement.Read.Directory` | XDRG.GOV.001 |
+| Maester's own baseline permissions | Built-in Maester tests – see the Maester installation guide |
+
+| Exchange Online | Used by |
+|---|---|
+| `Exchange.ManageAsApp` (Office 365 Exchange Online API) plus the **View-Only Configuration** role group or **Global Reader** | XDRG.MDO.001 and the built-in CISA / ORCA Defender for Office tests |
+
+Exchange Online app-only authentication needs a certificate; it cannot use the Graph access token. Connect it before `Invoke-Maester` with `Connect-ExchangeOnline -AppId <id> -CertificateThumbprint <thumb> -Organization <tenant>.onmicrosoft.com`, or use `Connect-Maester -Service ExchangeOnline` interactively.
+
+## Notes
+
+- **Advanced Hunting quotas.** Queries are summarised and time-bounded, but large tenants should stagger runs or raise lookback windows carefully. Advanced Hunting keeps 30 days of data.
+- **Beta APIs.** Custom detection rules and Defender for Identity health issues are beta endpoints and may change.
+- **Licensing.** Tests declare `License = 'DEFENDER_XDR'` or `ATP_ENTERPRISE`, so Maester skips them (rather than failing them) in tenants without the product.

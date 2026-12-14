@@ -1,0 +1,93 @@
+# Maester – Defender XDR Governance Pack (XDRG)
+
+A custom test suite for [Maester](https://maester.dev) 3.x that turns Microsoft Defender XDR into **governance evidence**. It combines Microsoft Graph, Advanced Hunting (KQL) and Microsoft Secure Score. Every result is mapped to **NIST CSF 2.0, NIST SP 800-53 r5, CIS Controls v8.1, CISA SCuBA, the NSA/CISA Top Ten Misconfigurations, the Microsoft cloud security benchmark** and the **Microsoft Defender security operations guides**.
+
+> Status: **0.1.0 – starter**. 15 tests are mapped to 15 of 25 baseline requirements, and 5 more requirements point to built-in Maester tests. Validate against a test tenant before relying on the results.
+
+## How it works
+
+```
+frameworks/xdrg.json  ──►  one requirement per control (EDR-01, MDO-01, OPS-01 …)
+        │                   └─ Related: nist-800-53-r5, nist-csf-2, cis-controls-v8, cisa-scuba, nsa-cisa-top10, ms-mcsb, ms-secops
+        ▼
+Test.XDRG.*.ps1      ──►  Control = 'xdrg:EDR-01'   (one mapping per test; the crosswalk comes from the framework file)
+        ▼
+Maester report       ──►  results grouped by requirement, with every related framework control attached
+```
+
+* **One baseline, many frameworks.** Tests reference a single `xdrg` requirement. The requirement's `Related` list in [`frameworks/xdrg.json`](frameworks/xdrg.json) carries the NIST, CIS, CISA, NSA and Microsoft mappings, so a mapping change is one edit.
+* **Families for breadth.** `XDRG.SS.001` returns one row per Secure Score recommendation, and `XDRG.EDR.003` returns one row per Defender Vulnerability Management secure configuration.
+* **Reuse, don't duplicate.** Requirements already covered by built-in Maester tests (CISA SCuBA Defender baseline, ORCA) list them under `SeeAlso`.
+
+## Tests
+
+| ID | Checks | Evidence |
+|---|---|---|
+| XDRG.EDR.001 | Onboarded devices have a healthy sensor | Advanced Hunting `DeviceInfo` |
+| XDRG.EDR.002 | Discoverable devices are onboarded | Advanced Hunting `DeviceInfo` |
+| XDRG.EDR.003 | TVM secure configurations met (family) | Advanced Hunting `DeviceTvmSecureConfigurationAssessment` |
+| XDRG.EDR.004 | ASR rules in block, not audit | Advanced Hunting `DeviceEvents` |
+| XDRG.EDR.005 | Tamper protection on | Advanced Hunting TVM assessment |
+| XDRG.TVM.001 | Exploitable critical CVEs within SLA | Advanced Hunting `DeviceTvmSoftwareVulnerabilities` |
+| XDRG.MDO.001 | Standard/Strict preset policies enabled | Exchange Online PowerShell |
+| XDRG.MDO.002 | Delivered phishing within tolerance | Advanced Hunting `EmailEvents` |
+| XDRG.MDI.001 | No open Defender for Identity health issues | Graph `security/identities/healthIssues` (beta) |
+| XDRG.SS.001 | Secure Score recommendations implemented or risk-accepted (family) | Graph `secureScoreControlProfiles` |
+| XDRG.SS.002 | Secure Score meets target, no regression | Graph `secureScores` |
+| XDRG.OPS.001 | High/medium incidents triaged within SLA | Graph `security/incidents` |
+| XDRG.OPS.002 | Open incidents resolved within SLA | Graph `security/incidents` |
+| XDRG.OPS.003 | Custom detection rules run without failures | Graph `security/rules/detectionRules` (beta) |
+| XDRG.GOV.001 | Security Administrator assignments limited | Graph `roleManagement/directory/roleAssignments` |
+
+The full requirement-by-framework table is in [docs/crosswalk.md](docs/crosswalk.md).
+
+## Quick start
+
+```powershell
+Install-Module Maester -Scope CurrentUser
+md maester; cd maester
+git clone https://github.com/chadmcox/maester-defender-xdr-governance-pack custom/xdr-governance
+Copy-Item custom/xdr-governance/maester-config.sample.json ./maester-config.json   # then tune thresholds
+
+Get-MtTest -Path ./custom                       # validates the pack; no connection needed
+Connect-Maester -Service Graph, ExchangeOnline  # add the Graph scopes in docs/permissions.md
+Invoke-Maester -Path .                          # built-in tests + this pack
+Invoke-Maester -Path . -Suite XDRG              # this pack only
+```
+
+Keep the pack at `custom/xdr-governance`. Maester discovers tests up to three folders deep, and the pack's tests sit one level below its root.
+
+For scheduled runs, see [`.github/workflows/maester-xdrg.yml`](.github/workflows/maester-xdrg.yml) (GitHub Actions with workload identity federation) and [docs/permissions.md](docs/permissions.md).
+
+## Tuning
+
+All thresholds are test parameters. Set them in `maester-config.json` under `TestSettings`; see [`maester-config.sample.json`](maester-config.sample.json). Pack-wide settings use the `Xdrg.` namespace under `GlobalSettings`:
+
+| Setting | Default | Used by |
+|---|---|---|
+| `Xdrg.TvmCategories` | Security controls, Accounts, OS, Network | XDRG.EDR.003 |
+| `Xdrg.SecureScoreServices` | all | XDRG.SS.001 (for example `["MDATP","MDO"]`) |
+
+Map Secure Score controls to specific requirements in [`helpers/securescore-map.json`](helpers/securescore-map.json). Use `tools/Export-XdrgSecureScoreControls.ps1` to list your tenant's control ids.
+
+## Coverage and gaps
+
+```powershell
+./custom/xdr-governance/tools/Get-XdrgCoverage.ps1 | Format-Table
+```
+
+Lists every requirement as **Covered**, **Built-in only** or **Gap**. Open gaps in 0.1.0: EDR-06 (EDR in block mode / network protection), MDI-02 (sensor coverage), MDCA-01, OPS-04 (AIR level), LOG-01 (SIEM streaming), GOV-04 (Unified RBAC).
+
+## Adding a test
+
+```powershell
+New-MtTest -Id XDRG.EDR.006 -Title 'EDR in block mode is enabled' -Service Graph -Severity High -Path ./custom/xdr-governance/endpoint
+```
+
+Then set `Control = ('xdrg:EDR-06')`, dot-source `../helpers/Xdrg.Helpers.ps1` inside the function, and use `Invoke-XdrgHunting` or `Invoke-XdrgGraph`. If the requirement is new, add it to `frameworks/xdrg.json` with its `Related` mappings.
+
+## Notes
+
+* Framework files hold **identifiers and facts only**, not benchmark text. CIS content is licensed by the Center for Internet Security.
+* A mapping says a test *supports* a requirement. It does not make the tenant compliant with a framework.
+* The `ms-secops` task labels are defined by this pack to reference the cadence in Microsoft's Defender XDR, Endpoint, Office 365 and Identity security operations guides.
