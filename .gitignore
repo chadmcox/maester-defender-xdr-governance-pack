@@ -1,0 +1,4 @@
+test-results/
+*.html
+!docs/*.html
+securescore-controls.csv
