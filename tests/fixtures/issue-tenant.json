@@ -1,0 +1,54 @@
+{
+  "TenantId": "11111111-2222-3333-4444-555555555555",
+  "ExecutedAt": "2026-12-16T10:00:00Z",
+  "SchemaVersion": "2.1",
+  "CatalogVersion": "3.0.0",
+  "TotalCount": 4,
+  "PassedCount": 1,
+  "FailedCount": 1,
+  "InvestigateCount": 0,
+  "SkippedCount": 1,
+  "ErrorCount": 1,
+  "NotRunCount": 0,
+  "Tests": [
+    {
+      "Id": "XDRG.GOV.001.alpha",
+      "ParentId": "XDRG.GOV.001",
+      "InstanceId": "XDRG.GOV.001.alpha",
+      "Title": "Synthetic role count",
+      "Result": "Passed",
+      "Severity": "High",
+      "Control": ["xdrg:GOV-01", "nist-800-53-r5:AC-6", "synthetic-crosswalk:ROLE-1"],
+      "Format": "Native",
+      "Source": "Custom",
+      "Benchmark": { "Framework": "xdrg", "Version": "0.3.1", "Requirement": "GOV-01" },
+      "ResultDetail": { "TestResult": "Synthetic alpha is healthy." }
+    },
+    {
+      "Id": "XDRG.GOV.001.beta",
+      "ParentId": "XDRG.GOV.001",
+      "InstanceId": "XDRG.GOV.001.beta",
+      "Title": "Synthetic role count",
+      "Result": "Failed",
+      "Severity": "High",
+      "Control": ["xdrg:GOV-01"],
+      "ResultDetail": { "TestResult": "| Expected | Actual |\n| --- | --- |\n| 4 | 5 |" }
+    },
+    {
+      "Id": "XDRG.OPS.001",
+      "Title": "Synthetic error",
+      "Result": "Error",
+      "Severity": "Medium",
+      "Control": ["xdrg:OPS-01"],
+      "ReasonDetail": "NEVER PUBLISH RAW EXCEPTION",
+      "ResultDetail": { "TestResult": "RAW RESPONSE: secret-unlabelled-value" }
+    },
+    {
+      "Id": "XDRG.EDR.001",
+      "Title": "Synthetic unavailable service",
+      "Result": "Skipped",
+      "Control": ["xdrg:EDR-01"],
+      "ResultDetail": { "TestResult": "Skipped." }
+    }
+  ]
+}

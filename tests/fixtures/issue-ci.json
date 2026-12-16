@@ -1,0 +1,18 @@
+[
+  {
+    "Name": "Pester",
+    "Result": "Failed",
+    "TotalCount": 8,
+    "FailedCount": 1,
+    "Errors": ["Synthetic contract test failed: Expected healthy but got unhealthy."],
+    "Files": ["tests/Unit/Synthetic.Tests.ps1: synthetic contract"]
+  },
+  {
+    "Name": "Analyzer",
+    "Result": "Passed",
+    "TotalCount": 3,
+    "FailedCount": 0,
+    "Errors": [],
+    "Files": ["tools/Example.ps1"]
+  }
+]

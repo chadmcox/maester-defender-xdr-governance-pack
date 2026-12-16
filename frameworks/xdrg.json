@@ -1,7 +1,7 @@
 {
   "Framework": "xdrg",
   "Name": "Defender XDR Governance Baseline",
-  "Version": "0.3.0",
+  "Version": "0.3.1",
   "Url": "https://github.com/chadmcox/maester-defender-xdr-governance-pack",
   "Requirements": [
     {
@@ -65,16 +65,12 @@
       "Pillar": "Governance",
       "Cadence": "Quarterly",
       "Summary": "Unified audit logging is enabled",
-      "SeeAlso": [
-        "CISA.MS.DEFENDER.6.1"
-      ],
       "Related": [
         "nist-800-53-r5:AU-2",
         "nist-800-53-r5:AU-12",
         "nist-csf-2:PR.PS-04",
         "cis-controls-v8:8.2",
-        "ms-mcsb:LT-3",
-        "cisa-scuba:MS.DEFENDER.6.1"
+        "ms-mcsb:LT-3"
       ]
     },
     {
@@ -180,16 +176,12 @@
       "Pillar": "Email",
       "Cadence": "Quarterly",
       "Summary": "Standard or Strict preset security policies are enabled",
-      "SeeAlso": [
-        "CISA.MS.DEFENDER.1.1"
-      ],
       "Related": [
         "nist-800-53-r5:SI-3",
         "nist-800-53-r5:SI-8",
         "nist-csf-2:PR.PS-01",
         "cis-controls-v8:9.7",
-        "nsa-cisa-top10:1",
-        "cisa-scuba:MS.DEFENDER.1.1"
+        "nsa-cisa-top10:1"
       ]
     },
     {
@@ -211,14 +203,10 @@
       "Pillar": "Email",
       "Cadence": "Quarterly",
       "Summary": "Safe Attachments covers SharePoint, OneDrive and Teams",
-      "SeeAlso": [
-        "CISA.MS.DEFENDER.3.1"
-      ],
       "Related": [
         "nist-800-53-r5:SC-44",
         "nist-800-53-r5:SI-3",
-        "cis-controls-v8:10.1",
-        "cisa-scuba:MS.DEFENDER.3.1"
+        "cis-controls-v8:10.1"
       ]
     },
     {
@@ -226,15 +214,9 @@
       "Pillar": "Email",
       "Cadence": "Quarterly",
       "Summary": "Priority and sensitive accounts receive Strict protection",
-      "SeeAlso": [
-        "CISA.MS.DEFENDER.1.4",
-        "CISA.MS.DEFENDER.1.5"
-      ],
       "Related": [
         "nist-800-53-r5:SI-8",
-        "nist-csf-2:PR.PS-01",
-        "cisa-scuba:MS.DEFENDER.1.4",
-        "cisa-scuba:MS.DEFENDER.1.5"
+        "nist-csf-2:PR.PS-01"
       ]
     },
     {
@@ -334,13 +316,9 @@
       "Pillar": "Operations",
       "Cadence": "Quarterly",
       "Summary": "Incident email notification rules reach a monitored mailbox",
-      "SeeAlso": [
-        "CISA.MS.DEFENDER.5.2"
-      ],
       "Related": [
         "nist-800-53-r5:IR-6",
-        "nist-csf-2:DE.AE-06",
-        "cisa-scuba:MS.DEFENDER.5.2"
+        "nist-csf-2:DE.AE-06"
       ]
     },
     {

@@ -10,7 +10,7 @@
   "Frameworks": [
     {
       "Key": "xdrg",
-      "Version": "0.3.0"
+      "Version": "0.3.1"
     },
     {
       "Key": "nist-csf-2",

@@ -1,20 +1,20 @@
 function Test-XdrgMdiSensorCoverage {
     [MaesterTest(
-        Id                 = 'XDRG.MDI.002',
-        Title              = 'Defender for Identity sensors cover every domain controller, AD FS, AD CS and Entra Connect server',
-        Product            = 'Defender for Identity',
-        Feature            = 'sensor-coverage',
-        Area               = 'identity-threat-detection',
-        ResourceType       = 'Server',
-        Severity           = 'High',
-        UserImpact         = 'Low',
+        Id = 'XDRG.MDI.002',
+        Title = 'Defender for Identity sensors cover every domain controller, AD FS, AD CS and Entra Connect server',
+        Product = 'Defender for Identity',
+        Feature = 'sensor-coverage',
+        Area = 'identity-threat-detection',
+        ResourceType = 'Server',
+        Severity = 'High',
+        UserImpact = 'Low',
         ImplementationCost = 'Low',
-        Mitre              = ('T1003.006', 'T1558', 'T1606.002', 'T1649'),
-        Control            = ('xdrg:MDI-02'),
-        Service            = 'Graph',
-        License            = 'DEFENDER_XDR',
-        Permission         = ('Graph:Scope:SecurityIdentitiesSensors.Read.All', 'Graph:Scope:ThreatHunting.Read.All'),
-        Tag                = 'XDRG'
+        Mitre = ('T1003.006', 'T1558', 'T1606.002', 'T1649'),
+        Control = ('xdrg:MDI-02'),
+        Service = 'Graph',
+        License = 'DEFENDER_XDR',
+        Permission = ('Graph:Scope:SecurityIdentitiesSensors.Read.All', 'Graph:Scope:ThreatHunting.Read.All'),
+        Tag = 'XDRG'
     )]
     [CmdletBinding()]
     [OutputType([bool])]
@@ -32,26 +32,28 @@ function Test-XdrgMdiSensorCoverage {
         [string[]] $ExcludedServers = @()
     )
     . "$PSScriptRoot/../helpers/Xdrg.Helpers.ps1"
+    if (-not (Test-XdrgConnection Graph)) { return }
 
-    # v1.0: GET /security/identities/sensors
-    $sensors = @(Invoke-XdrgGraph -RelativeUri 'security/identities/sensors')
-    $covered = @{}
-    foreach ($s in $sensors) {
-        foreach ($n in @($s.displayName, $s.domainName)) {
-            $short = Get-XdrgShortName $n
-            if ($short) { $covered[$short] = $s }
+    try {
+        # v1.0: GET /security/identities/sensors
+        $sensors = @(Invoke-XdrgGraph -RelativeUri 'security/identities/sensors')
+        $covered = @{}
+        foreach ($s in $sensors) {
+            foreach ($n in @($s.displayName, $s.domainName)) {
+                $short = Get-XdrgShortName $n
+                if ($short) { $covered[$short] = $s }
+            }
         }
-    }
 
-    # Servers that need a sensor: role -> host
-    $expected = @{}
-    foreach ($name in $IdentityServers) {
-        $short = Get-XdrgShortName $name
-        if ($short) { $expected[$short] = [pscustomobject]@{ Server = $name; Roles = 'Listed in configuration' } }
-    }
+        # Servers that need a sensor: role -> host
+        $expected = @{}
+        foreach ($name in $IdentityServers) {
+            $short = Get-XdrgShortName $name
+            if ($short) { $expected[$short] = [pscustomobject]@{ Server = $name; Roles = 'Listed in configuration' } }
+        }
 
-    if ($DiscoverFromEndpoints) {
-        $query = @"
+        if ($DiscoverFromEndpoints) {
+            $query = @"
 let lookback = $($LookbackDays)d;
 let kdc = DeviceNetworkEvents
 | where Timestamp > ago(lookback)
@@ -64,62 +66,69 @@ let svc = DeviceProcessEvents
 | extend Role = case(FileName =~ "certsrv.exe", "AD CS", FileName =~ "miiserver.exe", "Entra Connect", "AD FS")
 | distinct DeviceName, Role;
 let critical = ExposureGraphNodes
-| where set_has_element(Categories, "device")
-| extend RuleNames = tostring(parse_json(NodeProperties).rawData.criticalityLevel.ruleNames)
-| where RuleNames has_any ("Domain Controller", "ADFS", "ADCS", "Entra Connect", "Azure AD Connect")
-| extend Role = case(RuleNames has "Domain Controller", "Domain controller", RuleNames has "ADCS", "AD CS", RuleNames has "ADFS", "AD FS", "Entra Connect")
+| where Categories has "device" and set_has_element(Categories, "device")
+| mv-expand RuleName = NodeProperties.rawData.criticalityLevel.ruleNames to typeof(string)
+| where RuleName in~ ("Domain Controller", "ADFS", "ADCS", "Microsoft Entra ID Connect")
+| extend Role = case(RuleName =~ "Domain Controller", "Domain controller", RuleName =~ "ADCS", "AD CS", RuleName =~ "ADFS", "AD FS", "Entra Connect")
 | project DeviceName = tolower(NodeName), Role;
-union isfuzzy=true kdc, svc, critical
+union kdc, svc, critical
 | where isnotempty(DeviceName)
 | summarize Roles = make_set(Role) by DeviceName = tolower(DeviceName)
 "@
-        foreach ($row in @(Invoke-XdrgHunting -Query $query)) {
-            $short = Get-XdrgShortName $row.DeviceName
-            if (-not $short) { continue }
-            $roles = (@($row.Roles) | Sort-Object -Unique) -join ', '
-            if ($expected.ContainsKey($short)) { $expected[$short].Roles = "$($expected[$short].Roles), $roles" }
-            else { $expected[$short] = [pscustomobject]@{ Server = $row.DeviceName; Roles = $roles } }
+            foreach ($row in @(Invoke-XdrgHunting -Query $query)) {
+                $short = Get-XdrgShortName $row.DeviceName
+                if (-not $short) { continue }
+                $roles = (@($row.Roles) | Sort-Object -Unique) -join ', '
+                if ($expected.ContainsKey($short)) { $expected[$short].Roles = "$($expected[$short].Roles), $roles" }
+                else { $expected[$short] = [pscustomobject]@{ Server = $row.DeviceName; Roles = $roles } }
+            }
         }
-    }
 
-    $excluded = @($ExcludedServers | ForEach-Object { Get-XdrgShortName $_ })
-    $rows = foreach ($key in ($expected.Keys | Sort-Object)) {
-        if ($key -in $excluded) { continue }
-        $e = $expected[$key]
-        $s = $covered[$key]
-        $state = if (-not $s) { 'No sensor' }
-                 elseif ([string]$s.serviceStatus -notin @('running', 'starting', 'onboarding')) { "Sensor $($s.serviceStatus)" }
-                 else { 'Covered' }
-        [pscustomobject]@{
-            Server        = $e.Server
-            Roles         = $e.Roles
-            Coverage      = $state
-            SensorType    = if ($s) { $s.sensorType } else { '' }
-            Health        = if ($s) { $s.healthStatus } else { '' }
-            Version       = if ($s) { $s.version } else { '' }
+        $excluded = @($ExcludedServers | ForEach-Object { Get-XdrgShortName $_ })
+        $rows = foreach ($key in ($expected.Keys | Sort-Object)) {
+            if ($key -in $excluded) { continue }
+            $e = $expected[$key]
+            $s = $covered[$key]
+            $state = if (-not $s) { 'No sensor' }
+            elseif ([string]$s.serviceStatus -ne 'running') { "Sensor $($s.serviceStatus)" }
+            else { 'Covered' }
+            [pscustomobject]@{
+                Server     = $e.Server
+                Roles      = $e.Roles
+                Coverage   = $state
+                SensorType = if ($s) { $s.sensorType } else { '' }
+                Health     = if ($s) { $s.healthStatus } else { '' }
+                Version    = if ($s) { $s.version } else { '' }
+            }
         }
-    }
-    $rows = @($rows)
+        $rows = @($rows)
 
-    if ($sensors.Count -eq 0 -and $rows.Count -eq 0) {
-        Add-MtTestResultDetail -Result 'No Defender for Identity sensors are deployed and no identity servers were found or configured. If you run Active Directory, AD FS, AD CS or Entra Connect, deploy sensors; otherwise mark this test as not applicable.' -Investigate
-        return $null
-    }
+        if ($rows.Count -eq 0) {
+            Add-MtTestResultDetail -Result 'No identity server inventory was found or configured, so sensor coverage cannot be measured. Supply Xdrg.IdentityServers and confirm discovery coverage before marking this test not applicable.' -Investigate
+            return $false
+        }
 
-    $gaps   = @($rows | Where-Object Coverage -ne 'Covered')
-    $orphan = @($sensors | Where-Object { [string]$_.serviceStatus -in @('stopped', 'disabled') -and -not $expected.ContainsKey((Get-XdrgShortName $_.displayName)) })
-    $table  = ConvertTo-XdrgMarkdownTable -InputObject @($rows | Sort-Object Coverage, Server) -Property Server, Roles, Coverage, SensorType, Health, Version -Top 50
-    $types  = ($sensors | Group-Object { [string]$_.sensorType } | ForEach-Object { "$($_.Name): $($_.Count)" }) -join ', '
+        $gaps = @($rows | Where-Object Coverage -NE 'Covered')
+        $orphan = @($sensors | Where-Object { [string]$_.serviceStatus -in @('stopped', 'disabled') -and (Get-XdrgShortName $_.displayName) -notin $excluded -and -not $expected.ContainsKey((Get-XdrgShortName $_.displayName)) })
+        $table = ConvertTo-XdrgMarkdownTable -InputObject @($rows | Sort-Object Coverage, Server) -Property Server, Roles, Coverage, SensorType, Health, Version -Top 50
+        $types = ($sensors | Group-Object { [string]$_.sensorType } | ForEach-Object { "$($_.Name): $($_.Count)" }) -join ', '
 
-    $result = if ($gaps.Count -eq 0) {
-        "All $($rows.Count) identity server(s) found have a running sensor. Sensors deployed: $($sensors.Count) ($types)."
-    } else {
-        "**$($gaps.Count)** of $($rows.Count) identity server(s) have no running Defender for Identity sensor. Sensors deployed: $($sensors.Count) ($types)."
+        $result = if ($gaps.Count -eq 0) {
+            "All $($rows.Count) identity server(s) found have a running sensor. Sensors deployed: $($sensors.Count) ($types)."
+        }
+        else {
+            "**$($gaps.Count)** of $($rows.Count) identity server(s) have no running Defender for Identity sensor. Sensors deployed: $($sensors.Count) ($types)."
+        }
+        if ($orphan.Count) {
+            $result += "`n`n$($orphan.Count) other sensor(s) are stopped or disabled: $((@($orphan | ForEach-Object { $_.displayName })) -join ', ')."
+        }
+        if (-not $DiscoverFromEndpoints) { $result += "`n`nAutomatic discovery is off; only servers in ``Xdrg.IdentityServers`` were checked." }
+        Add-MtTestResultDetail -Result "$result`n`n$table"
+        return (($gaps.Count + $orphan.Count) -eq 0)
     }
-    if ($orphan.Count) {
-        $result += "`n`n$($orphan.Count) other sensor(s) are stopped or disabled: $((@($orphan | ForEach-Object { $_.displayName })) -join ', ')."
+    catch {
+        Assert-XdrgEvidenceError -ErrorRecord $_
+        Add-MtTestResultDetail -Result 'Identity sensor coverage could not be collected completely. Check sensor permissions and the availability of each Advanced Hunting discovery table.' -Investigate
+        return $false
     }
-    if (-not $DiscoverFromEndpoints) { $result += "`n`nAutomatic discovery is off; only servers in ``Xdrg.IdentityServers`` were checked." }
-    Add-MtTestResultDetail -Result "$result`n`n$table"
-    return (($gaps.Count + $orphan.Count) -eq 0)
 }

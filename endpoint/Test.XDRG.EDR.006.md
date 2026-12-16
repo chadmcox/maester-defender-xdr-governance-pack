@@ -3,7 +3,9 @@ Checks that **EDR in block mode** and **network protection** are turned on where
 * EDR in block mode lets Microsoft Defender Antivirus act on post-breach behavioural detections even when another antivirus product is primary and Defender runs in passive mode.
 * Network protection blocks connections to malicious and low-reputation domains and IP addresses from any process, and enforces web content filtering and custom network indicators.
 
-Evidence: Advanced Hunting `DeviceTvmSecureConfigurationAssessment`, joined to `DeviceTvmSecureConfigurationAssessmentKB` and filtered by configuration name. The configurations are found by name at run time so the test keeps working when Microsoft adds or renumbers them. Only devices where the configuration is applicable are counted.
+Evidence: Advanced Hunting `DeviceTvmSecureConfigurationAssessment`, joined to `DeviceTvmSecureConfigurationAssessmentKB` and filtered by configuration name. Only the latest applicable assessment per device/configuration is counted. Each requested pattern must match KB evidence with applicable devices; a missing pattern or missing assessments yields **Investigate**, not Pass.
+
+The default patterns are unchanged. Exact KB names are not a published stable catalog: verify them in your tenant before relying on name matching ([verification issue #4](https://github.com/chadmcox/maester-defender-xdr-governance-pack/issues/4)). Candidate exact names such as `Turn on EDR in block mode` and `Turn on network protection` are suggestions to verify, not asserted API constants.
 
 #### Remediation action
 

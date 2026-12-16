@@ -1,20 +1,20 @@
 function Test-XdrgIncidentTriageSla {
     [MaesterTest(
-        Id                 = 'XDRG.OPS.001',
-        Title              = 'High and medium severity incidents are triaged within the SLA',
-        Product            = 'Defender XDR',
-        Feature            = 'incidents',
-        Area               = 'security-operations',
-        ResourceType       = 'Tenant',
-        Severity           = 'High',
-        UserImpact         = 'Low',
+        Id = 'XDRG.OPS.001',
+        Title = 'High and medium severity incidents are triaged within the SLA',
+        Product = 'Defender XDR',
+        Feature = 'incidents',
+        Area = 'security-operations',
+        ResourceType = 'Tenant',
+        Severity = 'High',
+        UserImpact = 'Low',
         ImplementationCost = 'Medium',
-        Mitre              = 'None',
-        Control            = ('xdrg:OPS-01'),
-        Service            = 'Graph',
-        License            = 'DEFENDER_XDR',
-        Permission         = 'Graph:Scope:SecurityIncident.Read.All',
-        Tag                = 'XDRG'
+        Mitre = 'None',
+        Control = ('xdrg:OPS-01'),
+        Service = 'Graph',
+        License = 'DEFENDER_XDR',
+        Permission = 'Graph:Scope:SecurityIncident.Read.All',
+        Tag = 'XDRG'
     )]
     [CmdletBinding()]
     [OutputType([bool])]
@@ -29,30 +29,38 @@ function Test-XdrgIncidentTriageSla {
         [ValidateRange(1, 180)] [int] $LookbackDays = 30
     )
     . "$PSScriptRoot/../helpers/Xdrg.Helpers.ps1"
+    if (-not (Test-XdrgConnection Graph)) { return }
 
-    $since = (Get-Date).ToUniversalTime().AddDays(-$LookbackDays).ToString('yyyy-MM-ddTHH:mm:ssZ')
-    $incidents = Invoke-XdrgGraph -RelativeUri "security/incidents?`$filter=createdDateTime ge $since&`$top=50"
+    try {
+        $since = (Get-Date).ToUniversalTime().AddDays(-$LookbackDays).ToString('yyyy-MM-ddTHH:mm:ssZ')
+        $incidents = @(Invoke-XdrgGraph -RelativeUri "security/incidents?`$filter=createdDateTime ge $since&`$top=50")
 
-    $now = (Get-Date).ToUniversalTime()
-    $breaches = foreach ($i in $incidents) {
-        $sev = [string]$i.severity
-        if ($sev -notin 'high', 'medium') { continue }
-        $untriaged = ([string]$i.status -eq 'active') -and [string]::IsNullOrWhiteSpace([string]$i.assignedTo)
-        if (-not $untriaged) { continue }
-        $ageHours = [math]::Round(($now - ([datetime]$i.createdDateTime).ToUniversalTime()).TotalHours, 1)
-        $sla = if ($sev -eq 'high') { $HighSlaHours } else { $MediumSlaHours }
-        if ($ageHours -gt $sla) {
-            [pscustomobject]@{
-                Incident = "[$($i.id)]($($i.incidentWebUrl)) $($i.displayName)"
-                Severity = $sev
-                AgeHours = $ageHours
-                SlaHours = $sla
+        $now = (Get-Date).ToUniversalTime()
+        $breaches = foreach ($i in $incidents) {
+            $sev = [string]$i.severity
+            if ($sev -notin 'high', 'medium') { continue }
+            $untriaged = ([string]$i.status -eq 'active') -and [string]::IsNullOrWhiteSpace([string]$i.assignedTo)
+            if (-not $untriaged) { continue }
+            $ageHours = [math]::Round(($now - ([datetime]$i.createdDateTime).ToUniversalTime()).TotalHours, 1)
+            $sla = if ($sev -eq 'high') { $HighSlaHours } else { $MediumSlaHours }
+            if ($ageHours -gt $sla) {
+                [pscustomobject]@{
+                    Incident = "[$($i.id)]($($i.incidentWebUrl)) $($i.displayName)"
+                    Severity = $sev
+                    AgeHours = $ageHours
+                    SlaHours = $sla
+                }
             }
         }
+        $breaches = @($breaches | Sort-Object AgeHours -Descending)
+        $table = ConvertTo-XdrgMarkdownTable -InputObject $breaches -Property Incident, Severity, AgeHours, SlaHours
+        $result = "**$($breaches.Count)** high or medium incident(s) are unassigned and still Active past the triage SLA (high $HighSlaHours h, medium $MediumSlaHours h).`n`n$table"
+        Add-MtTestResultDetail -Result $result
+        return ($breaches.Count -eq 0)
     }
-    $breaches = @($breaches | Sort-Object AgeHours -Descending)
-    $table    = ConvertTo-XdrgMarkdownTable -InputObject $breaches -Property Incident, Severity, AgeHours, SlaHours
-    $result   = "**$($breaches.Count)** high or medium incident(s) are unassigned and still Active past the triage SLA (high $HighSlaHours h, medium $MediumSlaHours h).`n`n$table"
-    Add-MtTestResultDetail -Result $result
-    return ($breaches.Count -eq 0)
+    catch {
+        Assert-XdrgEvidenceError -ErrorRecord $_
+        Add-MtTestResultDetail -Result 'Incident triage evidence could not be collected. Check Graph permissions and incident availability.' -Investigate
+        return $false
+    }
 }

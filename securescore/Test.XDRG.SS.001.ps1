@@ -10,11 +10,10 @@ function Get-XdrgSecureScoreControl {
     # Optional filter on the profile's service (for example MDATP, MDO, Azure ATP, MCAS).
     # Set GlobalSettings "Xdrg.SecureScoreServices" to limit the family; empty means all.
     $services = @(Get-MtSetting -Name 'Xdrg.SecureScoreServices' -Default @())
-    $map      = Get-XdrgSecureScoreMap
+    $map = Get-XdrgSecureScoreMap
 
-    $profiles = Invoke-XdrgGraph -RelativeUri 'security/secureScoreControlProfiles'
-    $latest   = (Invoke-MgGraphRequest -Method GET -OutputType Hashtable `
-                 -Uri 'https://graph.microsoft.com/v1.0/security/secureScores?$top=1').value | Select-Object -First 1
+    $profiles = @(Invoke-XdrgGraph -RelativeUri 'security/secureScoreControlProfiles')
+    $latest = Invoke-XdrgGraph -RelativeUri 'security/secureScores?$top=1' | Sort-Object { [datetime]$_.createdDateTime } -Descending | Select-Object -First 1
     $scores = @{}
     foreach ($c in @($latest.controlScores)) { $scores[[string]$c.controlName] = $c }
 
@@ -35,21 +34,21 @@ function Get-XdrgSecureScoreControl {
 
 function Test-XdrgSecureScoreControl {
     [MaesterTest(
-        Id                 = 'XDRG.SS.001',
-        Title              = 'Secure Score recommendations are implemented or formally risk-accepted',
-        Product            = 'Defender XDR',
-        Feature            = 'secure-score',
-        Area               = 'security-posture',
-        ResourceType       = 'Tenant',
-        Severity           = 'Medium',
-        UserImpact         = 'Medium',
+        Id = 'XDRG.SS.001',
+        Title = 'Secure Score recommendations are implemented or formally risk-accepted',
+        Product = 'Defender XDR',
+        Feature = 'secure-score',
+        Area = 'security-posture',
+        ResourceType = 'Tenant',
+        Severity = 'Medium',
+        UserImpact = 'Medium',
         ImplementationCost = 'Medium',
-        Mitre              = 'None',
-        Control            = ('xdrg:GOV-02'),
-        Service            = 'Graph',
-        Permission         = 'Graph:Scope:SecurityEvents.Read.All',
-        InstanceSource     = 'Get-XdrgSecureScoreControl',
-        Tag                = 'XDRG'
+        Mitre = 'None',
+        Control = ('xdrg:GOV-02'),
+        Service = 'Graph',
+        Permission = 'Graph:Scope:SecurityEvents.Read.All',
+        InstanceSource = 'Get-XdrgSecureScoreControl',
+        Tag = 'XDRG'
     )]
     [CmdletBinding()]
     [OutputType([bool])]
@@ -60,19 +59,27 @@ function Test-XdrgSecureScoreControl {
         # Treat controls marked 'Resolved through third party' or 'Risk accepted' as skipped (true) or failed (false).
         [bool] $SkipAcceptedControls = $true
     )
-    $p     = $Instance.Data.Profile
+    . "$PSScriptRoot/../helpers/Xdrg.Helpers.ps1"
+    if (-not (Test-XdrgConnection Graph)) { return }
+    if ($null -eq $Instance -or $null -eq $Instance.Data) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'No Secure Score instance was supplied.'
+        return
+    }
+    $p = $Instance.Data.Profile
     $score = $Instance.Data.Score
-    $last  = @($p.controlStateUpdates) | Where-Object { $_ } | Sort-Object { $_.updatedDateTime } | Select-Object -Last 1
+    $last = @($p.controlStateUpdates) | Where-Object { $_ } | Sort-Object { $_.updatedDateTime } | Select-Object -Last 1
     $state = if ($last) { [string]$last.state } else { 'Default' }
 
     if ($SkipAcceptedControls -and $state -in 'Ignored', 'ThirdParty') {
         $label = if ($state -eq 'Ignored') { 'Risk accepted' } else { 'Resolved through third party' }
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason ("Marked '{0}' in Secure Score by {1} on {2}. Reason: {3}. Confirm it is in the exceptions register." -f `
-            $label, $last.updatedBy, $last.updatedDateTime, $(if ($last.comment) { $last.comment } else { '(none given)' }))
+                $label, $last.updatedBy, $last.updatedDateTime, $(if ($last.comment) { $last.comment } else { '(none given)' }))
+        return
     }
 
     if ($null -eq $score) {
-        Add-MtTestResultDetail -SkippedBecause NotApplicable
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'No score is available for this control in the latest Secure Score snapshot.'
+        return
     }
 
     $passed = $score -ge [double]$p.maxScore
