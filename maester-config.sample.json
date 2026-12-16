@@ -7,7 +7,15 @@
       "Network"
     ],
     "Xdrg.SecureScoreServices": [],
-    "Xdrg.DetectionLookbackDays": 90
+    "Xdrg.DetectionLookbackDays": 90,
+    "Xdrg.IdentityServers": [],
+    "Xdrg.RequiredCloudApps": [
+      "Microsoft Exchange Online",
+      "Microsoft SharePoint Online",
+      "Microsoft OneDrive for Business",
+      "Microsoft Teams"
+    ],
+    "Xdrg.SentinelWorkspaceResourceId": ""
   },
   "TestSettings": [
     {
@@ -108,6 +116,52 @@
         "MaxAlertsPerDay": 25,
         "MaxUnclassifiedResolvedPercent": 20,
         "SilentRuleResult": "Investigate"
+      }
+    },
+    {
+      "Id": "XDRG.EDR.006",
+      "Parameters": {
+        "MaxNonCompliantPercent": 2
+      }
+    },
+    {
+      "Id": "XDRG.MDI.002",
+      "Parameters": {
+        "DiscoverFromEndpoints": true,
+        "LookbackDays": 30,
+        "ExcludedServers": []
+      }
+    },
+    {
+      "Id": "XDRG.MDCA.001",
+      "Parameters": {
+        "ConnectorLookbackDays": 7,
+        "RequireCloudDiscovery": true,
+        "DiscoveryPeriod": "P7D"
+      }
+    },
+    {
+      "Id": "XDRG.OPS.007",
+      "Parameters": {
+        "LookbackDays": 30,
+        "MaxPendingHours": 24,
+        "MinRemediatedPercent": 0
+      }
+    },
+    {
+      "Id": "XDRG.GOV.002",
+      "Parameters": {
+        "MaxDirectUserAssignments": 0,
+        "FailOnUnassignedRoles": false,
+        "MaxPrincipalsPerAssignment": 10
+      }
+    },
+    {
+      "Id": "XDRG.LOG.001",
+      "Parameters": {
+        "MinAnalyticsRetentionDays": 90,
+        "MinTotalRetentionDays": 365,
+        "RequireXdrConnector": true
       }
     }
   ]

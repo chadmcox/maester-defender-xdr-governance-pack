@@ -110,6 +110,6 @@ function Test-XdrgCustomDetectionFidelity {
     $rows.Add([pscustomobject]@{ Measure = 'True positives'; Value = "$tp"; Limit = ''; Result = 'info' })
 
     $table = ConvertTo-XdrgMarkdownTable -InputObject $rows.ToArray() -Property Measure, Value, Limit, Result
-    Add-MtTestResultDetail -Result "Rule **$($r.displayName)** – alerts in the last $days days.`n`n$table"
+    Add-MtTestResultDetail -Result "Rule **$($r.displayName)** - alerts in the last $days days.`n`n$table"
     return ($fail -eq 0)
 }

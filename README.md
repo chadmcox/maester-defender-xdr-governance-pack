@@ -2,7 +2,7 @@
 
 A custom test suite for [Maester](https://maester.dev) 3.x that turns Microsoft Defender XDR into **governance evidence**. It combines Microsoft Graph, Advanced Hunting (KQL) and Microsoft Secure Score. Every result is mapped to **NIST CSF 2.0, NIST SP 800-53 r5, CIS Controls v8.1, CISA SCuBA, the NSA/CISA Top Ten Misconfigurations, the Microsoft cloud security benchmark** and the **Microsoft Defender security operations guides**.
 
-> Status: **0.2.0 – starter**. 18 tests are mapped to 17 of 27 baseline requirements, and 4 more requirements point to built-in Maester tests. Validate against a test tenant before relying on the results.
+> Status: **0.3.0 – starter**. 24 tests cover 23 of 27 baseline requirements; the other 4 are covered by built-in Maester tests (CISA SCuBA). Nothing is a gap. Validate against a test tenant before relying on the results.
 
 ## How it works
 
@@ -28,10 +28,13 @@ Maester report       ──►  results grouped by requirement, with every relat
 | XDRG.EDR.003 | TVM secure configurations met (family) | Advanced Hunting `DeviceTvmSecureConfigurationAssessment` |
 | XDRG.EDR.004 | ASR rules in block, not audit | Advanced Hunting `DeviceEvents` |
 | XDRG.EDR.005 | Tamper protection on | Advanced Hunting TVM assessment |
+| XDRG.EDR.006 | EDR in block mode and network protection on | Advanced Hunting TVM assessment + knowledge base |
 | XDRG.TVM.001 | Exploitable critical CVEs within SLA | Advanced Hunting `DeviceTvmSoftwareVulnerabilities` |
 | XDRG.MDO.001 | Standard/Strict preset policies enabled | Exchange Online PowerShell |
 | XDRG.MDO.002 | Delivered phishing within tolerance | Advanced Hunting `EmailEvents` |
 | XDRG.MDI.001 | No open Defender for Identity health issues | Graph `security/identities/healthIssues` (beta) |
+| XDRG.MDI.002 | Every DC, AD FS, AD CS and Entra Connect server has a running sensor | Graph `security/identities/sensors`; Advanced Hunting `DeviceNetworkEvents`, `DeviceProcessEvents`, `ExposureGraphNodes` |
+| XDRG.MDCA.001 | App connectors sending activity; cloud discovery working | Advanced Hunting `CloudAppEvents`; Graph `cloudAppDiscovery/uploadedStreams` (beta) |
 | XDRG.SS.001 | Secure Score recommendations implemented or risk-accepted (family) | Graph `secureScoreControlProfiles` |
 | XDRG.SS.002 | Secure Score meets target, no regression | Graph `secureScores` |
 | XDRG.OPS.001 | High/medium incidents triaged within SLA | Graph `security/incidents` |
@@ -40,7 +43,10 @@ Maester report       ──►  results grouped by requirement, with every relat
 | XDRG.OPS.004 | Custom detection rules documented, owned, MITRE-mapped and reviewed (family) | Graph `security/rules/detectionRules`, `users` |
 | XDRG.OPS.005 | Custom detection rules tuned: noise rate, volume, classification, silent rules (family) | Graph `security/alerts_v2` |
 | XDRG.OPS.006 | Custom detection inventory and ATT&CK tactic coverage (Info) | Graph `security/rules/detectionRules` |
+| XDRG.OPS.007 | Malicious evidence remediated, not left pending | Graph `security/alerts_v2` evidence |
 | XDRG.GOV.001 | Security Administrator assignments limited | Graph `roleManagement/directory/roleAssignments` |
+| XDRG.GOV.002 | Defender unified RBAC custom roles in use, group-assigned | Graph `roleManagement/defender` (beta) |
+| XDRG.LOG.001 | Defender XDR tables in Sentinel with required retention | Azure Resource Manager (workspace, Sentinel, tables) |
 
 The full requirement-by-framework table is in [docs/crosswalk.md](docs/crosswalk.md). The custom detection review process and the `Owner:` / `Reviewed:` description conventions are in [docs/custom-detection-review.md](docs/custom-detection-review.md).
 
@@ -53,7 +59,7 @@ git clone https://github.com/chadmcox/maester-defender-xdr-governance-pack custo
 Copy-Item custom/xdr-governance/maester-config.sample.json ./maester-config.json   # then tune thresholds
 
 Get-MtTest -Path ./custom                       # validates the pack; no connection needed
-Connect-Maester -Service Graph, ExchangeOnline  # add the Graph scopes in docs/permissions.md
+Connect-Maester -Service Graph, ExchangeOnline, Azure  # Graph scopes in docs/permissions.md; Azure for XDRG.LOG.001
 Invoke-Maester -Path .                          # built-in tests + this pack
 Invoke-Maester -Path . -Suite XDRG              # this pack only
 Invoke-Maester -Path . -Tag DetectionReview     # custom detection review only
@@ -72,6 +78,9 @@ All thresholds are test parameters. Set them in `maester-config.json` under `Tes
 | `Xdrg.TvmCategories` | Security controls, Accounts, OS, Network | XDRG.EDR.003 |
 | `Xdrg.SecureScoreServices` | all | XDRG.SS.001 (for example `["MDATP","MDO"]`) |
 | `Xdrg.DetectionLookbackDays` | 90 | XDRG.OPS.005 |
+| `Xdrg.IdentityServers` | none (auto-discovery) | XDRG.MDI.002 – identity servers that must have a sensor |
+| `Xdrg.RequiredCloudApps` | Exchange Online, SharePoint Online, OneDrive for Business, Teams | XDRG.MDCA.001 |
+| `Xdrg.SentinelWorkspaceResourceId` | empty (test skipped) | XDRG.LOG.001 |
 
 Map Secure Score controls to specific requirements in [`helpers/securescore-map.json`](helpers/securescore-map.json). Use `tools/Export-XdrgSecureScoreControls.ps1` to list your tenant's control ids.
 
@@ -81,15 +90,15 @@ Map Secure Score controls to specific requirements in [`helpers/securescore-map.
 ./custom/xdr-governance/tools/Get-XdrgCoverage.ps1 | Format-Table
 ```
 
-Lists every requirement as **Covered**, **Built-in only** or **Gap**. Open gaps in 0.2.0: EDR-06 (EDR in block mode / network protection), MDI-02 (sensor coverage), MDCA-01, OPS-04 (AIR level), LOG-01 (SIEM streaming), GOV-04 (Unified RBAC).
+Lists every requirement as **Covered**, **Built-in only** or **Gap**. In 0.3.0 there are no gaps: GOV-05, MDO-03, MDO-04 and OPS-05 are covered by the built-in CISA SCuBA Defender tests listed under `SeeAlso`.
 
 ## Adding a test
 
 ```powershell
-New-MtTest -Id XDRG.EDR.006 -Title 'EDR in block mode is enabled' -Service Graph -Severity High -Path ./custom/xdr-governance/endpoint
+New-MtTest -Id XDRG.EDR.007 -Title 'Device control policies are enforced' -Service Graph -Severity Medium -Path ./custom/xdr-governance/endpoint
 ```
 
-Then set `Control = ('xdrg:EDR-06')`, dot-source `../helpers/Xdrg.Helpers.ps1` inside the function, and use `Invoke-XdrgHunting` or `Invoke-XdrgGraph`. If the requirement is new, add it to `frameworks/xdrg.json` with its `Related` mappings.
+Then set `Control = ('xdrg:<requirement>')`, dot-source `../helpers/Xdrg.Helpers.ps1` inside the function, and use `Invoke-XdrgHunting` or `Invoke-XdrgGraph`. If the requirement is new, add it to `frameworks/xdrg.json` with its `Related` mappings.
 
 ## Notes
 

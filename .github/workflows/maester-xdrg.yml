@@ -24,11 +24,13 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           allow-no-subscriptions: true
+          enable-AzPSSession: true   # Az PowerShell session for XDRG.LOG.001 (Sentinel retention)
 
       - name: Run Maester with the XDRG pack
         shell: pwsh
         run: |
           Install-Module Maester, Microsoft.Graph.Authentication -Scope CurrentUser -Force -AllowClobber
+          if (-not (Get-Module -ListAvailable Az.Accounts)) { Install-Module Az.Accounts -Scope CurrentUser -Force }
 
           $token = az account get-access-token --resource-type ms-graph --query accessToken -o tsv
           Connect-MgGraph -AccessToken (ConvertTo-SecureString $token -AsPlainText -Force) -NoWelcome
@@ -42,6 +44,8 @@ jobs:
           Set-Location ./maester
           # Exchange Online tests (XDRG.MDO.001 and the built-in CISA/ORCA suites) are skipped
           # unless you also connect Exchange Online with certificate-based app authentication.
+          # XDRG.LOG.001 reads the Sentinel workspace set in GlobalSettings Xdrg.SentinelWorkspaceResourceId
+          # through the Az session above; grant the identity Reader on that workspace.
           Invoke-Maester -Path . -OutputFolder ./test-results -NonInteractive
 
       - name: Upload results

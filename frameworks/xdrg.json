@@ -1,7 +1,7 @@
 {
   "Framework": "xdrg",
   "Name": "Defender XDR Governance Baseline",
-  "Version": "0.2.0",
+  "Version": "0.3.0",
   "Url": "https://github.com/chadmcox/maester-defender-xdr-governance-pack",
   "Requirements": [
     {
@@ -52,7 +52,7 @@
       "Id": "GOV-04",
       "Pillar": "Governance",
       "Cadence": "Quarterly",
-      "Summary": "Defender XDR Unified RBAC is activated and reviewed",
+      "Summary": "Defender unified RBAC custom roles are in use, assigned to groups and reviewed",
       "Related": [
         "nist-800-53-r5:AC-6",
         "nist-csf-2:PR.AA-05",
@@ -321,8 +321,8 @@
     {
       "Id": "OPS-04",
       "Pillar": "Operations",
-      "Cadence": "Quarterly",
-      "Summary": "Automated investigation and response runs at full remediation",
+      "Cadence": "Weekly",
+      "Summary": "Malicious evidence is remediated automatically and promptly, not left pending",
       "Related": [
         "nist-800-53-r5:IR-4",
         "nist-csf-2:RS.MI-01",
@@ -385,6 +385,7 @@
         "nist-800-53-r5:AU-6",
         "nist-800-53-r5:AU-11",
         "nist-csf-2:DE.AE-03",
+        "cis-controls-v8:8.10",
         "cis-controls-v8:8.11",
         "ms-mcsb:LT-5"
       ]

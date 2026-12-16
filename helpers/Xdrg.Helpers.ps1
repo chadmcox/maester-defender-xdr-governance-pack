@@ -179,3 +179,63 @@ function Test-XdrgAlertFromRule {
 }
 
 #endregion
+
+#region Coverage and platform helpers (0.3.0)
+function Get-XdrgShortName {
+    <#
+    .SYNOPSIS
+        Lower-case host name without the domain suffix, for matching sensors to devices.
+    #>
+    [CmdletBinding()]
+    param([string] $Name)
+    if ([string]::IsNullOrWhiteSpace($Name)) { return '' }
+    return ($Name.Trim().Split('.')[0]).ToLowerInvariant()
+}
+
+function Invoke-XdrgArm {
+    <#
+    .SYNOPSIS
+        GET an Azure Resource Manager resource through the Az.Accounts session that
+        Connect-Maester -Service Azure (or Connect-AzAccount) created.
+    .OUTPUTS
+        The parsed JSON body, or $null when the resource does not exist (404).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Path,
+        [Parameter(Mandatory)] [string] $ApiVersion
+    )
+    if (-not (Get-Command -Name Invoke-AzRestMethod -ErrorAction SilentlyContinue)) {
+        throw 'Az.Accounts is not loaded. Run Connect-Maester -Service Azure (or Connect-AzAccount) first.'
+    }
+    $sep  = if ($Path.Contains('?')) { '&' } else { '?' }
+    $resp = Invoke-AzRestMethod -Method GET -Path "$Path$($sep)api-version=$ApiVersion"
+    if ($resp.StatusCode -eq 404) { return $null }
+    if ($resp.StatusCode -ge 400) { throw "Azure Resource Manager GET $Path returned $($resp.StatusCode): $($resp.Content)" }
+    return ($resp.Content | ConvertFrom-Json -Depth 20)
+}
+
+function Get-XdrgEvidenceName {
+    <#
+    .SYNOPSIS
+        Short type and display name for a Graph alerts_v2 evidence item.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] $Evidence)
+    $type = ([string]$Evidence['@odata.type']) -replace '^#microsoft\.graph\.security\.', '' -replace 'Evidence$', ''
+    $name = switch ($type) {
+        'file'           { $Evidence.fileDetails.fileName }
+        'process'        { $Evidence.imageFile.fileName }
+        'device'         { $Evidence.deviceDnsName }
+        'user'           { $Evidence.userAccount.userPrincipalName }
+        'mailbox'        { $Evidence.primaryAddress }
+        'analyzedMessage'{ $Evidence.subject }
+        'url'            { $Evidence.url }
+        'ip'             { $Evidence.ipAddress }
+        'registryKey'    { $Evidence.registryKey }
+        'registryValue'  { "$($Evidence.registryKey)\$($Evidence.registryValueName)" }
+        default          { $Evidence.detailedRoles -join ', ' }
+    }
+    return [pscustomobject]@{ Type = $type; Name = [string]$name }
+}
+#endregion
