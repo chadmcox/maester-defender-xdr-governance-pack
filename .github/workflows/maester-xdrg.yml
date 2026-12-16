@@ -2,12 +2,22 @@ name: Maester - Defender XDR Governance
 
 on:
   workflow_dispatch:
+    inputs:
+      create_finding_issues:
+        description: Publish tenant findings as GitHub issues (use a private repository)
+        type: boolean
+        default: false
   schedule:
     - cron: '0 6 * * 1'   # Mondays 06:00 UTC
 
 permissions:
   id-token: write   # OIDC federation to the Entra app registration
   contents: read
+  issues: write
+
+concurrency:
+  group: xdrg-tenant-findings
+  cancel-in-progress: false
 
 jobs:
   maester:
@@ -29,15 +39,17 @@ jobs:
       - name: Run Maester with the XDRG pack
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           Install-Module Maester, Microsoft.Graph.Authentication -Scope CurrentUser -Force -AllowClobber
           if (-not (Get-Module -ListAvailable Az.Accounts)) { Install-Module Az.Accounts -Scope CurrentUser -Force }
 
           $token = az account get-access-token --resource-type ms-graph --query accessToken -o tsv
+          if ($LASTEXITCODE -ne 0 -or -not $token) { throw 'Could not acquire the Graph access token.' }
           Connect-MgGraph -AccessToken (ConvertTo-SecureString $token -AsPlainText -Force) -NoWelcome
 
           # Lay out a Maester folder with this pack as a custom suite.
           New-Item -ItemType Directory -Path ./maester/custom/xdr-governance -Force | Out-Null
-          Get-ChildItem ./pack -Exclude '.git', '.github', 'tools', 'docs' |
+          Get-ChildItem ./pack -Exclude '.git', '.github', 'tools', 'docs', 'tests', 'test-results' |
             Copy-Item -Destination ./maester/custom/xdr-governance -Recurse -Force
           Copy-Item ./pack/maester-config.sample.json ./maester/maester-config.json
 
@@ -47,6 +59,25 @@ jobs:
           # XDRG.LOG.001 reads the Sentinel workspace set in GlobalSettings Xdrg.SentinelWorkspaceResourceId
           # through the Az session above; grant the identity Reader on that workspace.
           Invoke-Maester -Path . -OutputFolder ./test-results -NonInteractive
+
+      - name: Summarize XDRG results and optionally publish findings
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          XDRG_PUBLISH: ${{ vars.XDRG_CREATE_FINDING_ISSUES == 'true' || inputs.create_finding_issues == true }}
+          XDRG_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $reports = @(Get-ChildItem ./maester/test-results -Filter 'TestResults-*.json' -File -ErrorAction SilentlyContinue)
+          if ($reports.Count -ne 1) {
+            '## XDRG tenant run' + "`n`nNo single complete Maester JSON report was produced. Check the run logs; no finding issues were changed." |
+              Add-Content $env:GITHUB_STEP_SUMMARY
+            throw 'Expected exactly one TestResults-*.json report.'
+          }
+          ./pack/tools/Publish-XdrgIssues.ps1 -Mode Tenant -ResultsPath $reports[0].FullName `
+            -RunUrl $env:XDRG_RUN_URL -Publish:($env:XDRG_PUBLISH -eq 'true')
 
       - name: Upload results
         if: always()

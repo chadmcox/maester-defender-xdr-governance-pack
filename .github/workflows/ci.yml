@@ -1,0 +1,93 @@
+name: XDRG offline validation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: xdrg-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install offline validation dependencies
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-Module Maester -MinimumVersion 3.0.0 -Scope CurrentUser -Force -AllowClobber
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+
+      - name: Parse PowerShell
+        if: always()
+        continue-on-error: true
+        run: ./tools/Test-XdrgPack.ps1 -Check Parse
+
+      - name: PSScriptAnalyzer
+        if: always()
+        continue-on-error: true
+        run: ./tools/Test-XdrgPack.ps1 -Check Analyzer
+
+      - name: Maester discovery
+        if: always()
+        continue-on-error: true
+        run: ./tools/Test-XdrgPack.ps1 -Check Discovery
+
+      - name: Pester contract tests
+        if: always()
+        continue-on-error: true
+        run: ./tools/Test-XdrgPack.ps1 -Check Contract
+
+      - name: Pester unit tests
+        if: always()
+        continue-on-error: true
+        run: ./tools/Test-XdrgPack.ps1 -Check Unit
+
+      - name: Collect check results
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Path ./test-results -Force | Out-Null
+          $names = @{
+            parse = 'PowerShell parsing'; analyzer = 'PSScriptAnalyzer'; discovery = 'Maester discovery'
+            contract = 'Pester contract tests'; unit = 'Pester unit tests'
+          }
+          $checks = foreach ($key in 'parse', 'analyzer', 'discovery', 'contract', 'unit') {
+            $file = "./test-results/check-$key.json"
+            if (Test-Path $file) { Get-Content $file -Raw | ConvertFrom-Json }
+            else { [pscustomobject]@{ Name = $names[$key]; Result = 'Failed'; TotalCount = 0; FailedCount = 1; Files = @($file); Errors = @('Check did not produce results. Inspect dependency installation and step logs.') } }
+          }
+          $checks | ConvertTo-Json -Depth 8 -AsArray | Set-Content ./test-results/checks.json
+
+      - name: Report CI issues and summary
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          XDRG_PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          XDRG_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ./tools/Publish-XdrgIssues.ps1 -Mode CI -ResultsPath ./test-results/checks.json `
+            -RunUrl $env:XDRG_RUN_URL -Publish:($env:XDRG_PUBLISH -eq 'true')
+
+      - name: Upload NUnit and check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xdrg-offline-results
+          path: test-results/
+          if-no-files-found: error
+
+      - name: Fail the job for any failed check
+        if: always()
+        run: |
+          $checks = Get-Content ./test-results/checks.json -Raw | ConvertFrom-Json
+          if (@($checks | Where-Object Result -ne 'Passed').Count) { throw 'One or more offline checks failed.' }

@@ -6,10 +6,12 @@ Evidence:
 * Advanced Hunting, to find identity servers that have Defender for Endpoint but no Defender for Identity sensor:
   * `DeviceNetworkEvents`: devices accepting Kerberos (TCP 88) connections are treated as domain controllers.
   * `DeviceProcessEvents`: `Microsoft.IdentityServer.ServiceHost.exe` (AD FS), `certsrv.exe` (AD CS) and `miiserver.exe` (Entra Connect).
-  * `ExposureGraphNodes`: devices that Exposure Management classifies as Domain Controller, ADFS, ADCS or Entra Connect servers.
+  * `ExposureGraphNodes`: devices classified as Domain Controller, ADFS, ADCS or Microsoft Entra ID Connect.
 * `Xdrg.IdentityServers` in `GlobalSettings`: servers you list yourself. Use this for identity servers without Defender for Endpoint.
 
 Discovery is a heuristic. A service that has not restarted in the lookback window may not appear in process events, which is why the Exposure Management classification and your own list are also used.
+
+Only a `running` sensor satisfies coverage; `starting` and `onboarding` do not. Missing discovered inventory produces Investigate. The dynamic `criticalityLevel.ruleNames` path and identity-discovery completeness require [live verification](../docs/validation.md); use authoritative `Xdrg.IdentityServers` inventory in the meantime. Hostnames are normalized to their short name: resolve duplicate names across domains before relying on the comparison.
 
 #### Remediation action
 

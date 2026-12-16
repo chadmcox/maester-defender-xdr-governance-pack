@@ -11,26 +11,32 @@ function Invoke-XdrgGraph {
     <#
     .SYNOPSIS
         GET a Microsoft Graph collection and follow @odata.nextLink.
-        Used for the security/* endpoints instead of Invoke-MtGraphRequest so that
-        no ConsistencyLevel header or $count is added to APIs that do not support them.
+        Used for the security/* endpoints to control response shape, continuation limits
+        and headers without the directory wrapper's default ConsistencyLevel header.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)] [string] $RelativeUri,
         [ValidateSet('v1.0', 'beta')] [string] $ApiVersion = 'v1.0',
-        [int] $MaxPages = 50
+        [ValidateRange(1, 10000)] [int] $MaxPages = 50
     )
-    $uri   = "https://graph.microsoft.com/$ApiVersion/$RelativeUri"
+    $uri = "https://graph.microsoft.com/$ApiVersion/$RelativeUri"
     $items = [System.Collections.Generic.List[object]]::new()
-    $page  = 0
+    $page = 0
     while ($uri -and $page -lt $MaxPages) {
-        $resp = Invoke-MgGraphRequest -Method GET -Uri $uri -OutputType Hashtable
+        $next = [uri]$uri
+        if ($next.Scheme -ne 'https' -or $next.Host -ne 'graph.microsoft.com' -or $next.UserInfo -or $next.Port -ne 443) {
+            throw 'Graph returned an untrusted pagination URL.'
+        }
+        $resp = Invoke-MgGraphRequest -Method GET -Uri $uri -OutputType Hashtable -ErrorAction Stop
+        if ($resp -isnot [System.Collections.IDictionary]) { throw 'Graph returned an invalid response body.' }
         if ($resp.ContainsKey('value')) { foreach ($v in $resp.value) { $items.Add($v) } }
         else { $items.Add($resp) }
         $uri = $resp['@odata.nextLink']
         $page++
     }
-    return , $items.ToArray()
+    if ($uri) { throw "Graph pagination exceeded $MaxPages pages; refusing to evaluate incomplete evidence." }
+    return $items.ToArray()
 }
 
 function Invoke-XdrgHunting {
@@ -46,8 +52,14 @@ function Invoke-XdrgHunting {
 
     $body = @{ Query = $Query } | ConvertTo-Json -Depth 3
     $resp = Invoke-MgGraphRequest -Method POST -Uri 'https://graph.microsoft.com/v1.0/security/runHuntingQuery' `
-            -Body $body -ContentType 'application/json' -OutputType Hashtable
-    return , @($resp.results)
+        -Body $body -ContentType 'application/json' -OutputType Hashtable -ErrorAction Stop
+    if ($resp -isnot [System.Collections.IDictionary] -or -not $resp.Contains('results') -or -not $resp.Contains('schema')) {
+        throw 'Advanced Hunting returned no schema/results envelope.'
+    }
+    if (@($resp.results).Count -ge 100000) {
+        throw 'Advanced Hunting reached its 100,000-row limit; refusing to evaluate potentially incomplete evidence.'
+    }
+    return $resp.results
 }
 
 function ConvertTo-XdrgMarkdownTable {
@@ -85,9 +97,9 @@ function Get-XdrgSecureScoreMap {
     [CmdletBinding()]
     param()
     $path = Join-Path $PSScriptRoot 'securescore-map.json'
-    if (-not (Test-Path $path)) { return @{} }
+    if (-not (Test-Path $path)) { throw "Secure Score mapping file was not found: $path" }
     $json = Get-Content -Path $path -Raw | ConvertFrom-Json
-    $map  = @{}
+    $map = @{}
     foreach ($p in $json.Mappings.PSObject.Properties) { $map[$p.Name] = $p.Value }
     return $map
 }
@@ -105,7 +117,7 @@ function Get-XdrgDetectionRule {
     #>
     [CmdletBinding()]
     param([ValidateSet('v1.0', 'beta')] [string] $ApiVersion = 'v1.0')
-    return , @(Invoke-XdrgGraph -RelativeUri 'security/rules/detectionRules' -ApiVersion $ApiVersion)
+    Invoke-XdrgGraph -RelativeUri 'security/rules/detectionRules' -ApiVersion $ApiVersion
 }
 
 function ConvertFrom-XdrgDuration {
@@ -130,7 +142,7 @@ function Get-XdrgRuleTechnique {
         }
         if (-not @($t.techniques).Count -and $t.tactic) { $out.Add("tactic:$($t.tactic)") }
     }
-    return , @($out | Select-Object -Unique)
+    return @($out | Select-Object -Unique)
 }
 
 function Get-XdrgRuleAutomatedAction {
@@ -145,10 +157,7 @@ function Get-XdrgRuleAutomatedAction {
             if (@($set[$k] | Where-Object { $_ }).Count -gt 0) { $names.Add([string]$k) }
         }
     }
-    foreach ($a in @($Rule.detectionAction.responseActions)) {
-        if ($a -and $a['@odata.type']) { $names.Add(([string]$a['@odata.type']) -replace '#microsoft.graph.security.', '') }
-    }
-    return , @($names | Select-Object -Unique)
+    return @($names | Select-Object -Unique)
 }
 
 function Get-XdrgCustomDetectionAlert {
@@ -159,8 +168,8 @@ function Get-XdrgCustomDetectionAlert {
     [CmdletBinding()]
     param([ValidateRange(1, 180)] [int] $LookbackDays = 90)
     $since = (Get-Date).ToUniversalTime().AddDays(-$LookbackDays).ToString('yyyy-MM-ddTHH:mm:ssZ')
-    $uri   = "security/alerts_v2?`$filter=detectionSource eq 'customDetection' and createdDateTime ge $since&`$top=1000"
-    return , @(Invoke-XdrgGraph -RelativeUri $uri -MaxPages 200)
+    $uri = "security/alerts_v2?`$filter=detectionSource eq 'customDetection' and createdDateTime ge $since&`$top=1000"
+    Invoke-XdrgGraph -RelativeUri $uri -MaxPages 200
 }
 
 function Test-XdrgAlertFromRule {
@@ -171,7 +180,7 @@ function Test-XdrgAlertFromRule {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)] $Alert, [Parameter(Mandatory)] $Rule)
-    if ($Alert.detectorId -and [string]$Alert.detectorId -eq [string]$Rule.id) { return $true }
+    if ($Alert.detectorId) { return ([string]$Alert.detectorId -eq [string]$Rule.id) }
     $title = [string]$Rule.detectionAction.alertTemplate.title
     if ([string]::IsNullOrWhiteSpace($title)) { $title = [string]$Rule.displayName }
     $parts = [regex]::Split($title, '\{\{[^}]*\}\}') | ForEach-Object { [regex]::Escape($_) }
@@ -208,11 +217,60 @@ function Invoke-XdrgArm {
     if (-not (Get-Command -Name Invoke-AzRestMethod -ErrorAction SilentlyContinue)) {
         throw 'Az.Accounts is not loaded. Run Connect-Maester -Service Azure (or Connect-AzAccount) first.'
     }
-    $sep  = if ($Path.Contains('?')) { '&' } else { '?' }
-    $resp = Invoke-AzRestMethod -Method GET -Path "$Path$($sep)api-version=$ApiVersion"
-    if ($resp.StatusCode -eq 404) { return $null }
-    if ($resp.StatusCode -ge 400) { throw "Azure Resource Manager GET $Path returned $($resp.StatusCode): $($resp.Content)" }
-    return ($resp.Content | ConvertFrom-Json -Depth 20)
+    if (-not $Path.StartsWith('/') -or $Path.StartsWith('//')) { throw 'ARM Path must be a resource path, not a URL.' }
+    $sep = if ($Path.Contains('?')) { '&' } else { '?' }
+    $requestPath = "$Path$($sep)api-version=$ApiVersion"
+    $items = [System.Collections.Generic.List[object]]::new()
+    for ($page = 0; $page -lt 100; $page++) {
+        try {
+            $resp = Invoke-AzRestMethod -Method GET -Path $requestPath -ErrorAction Stop
+        }
+        catch {
+            if ($page -eq 0 -and ($_.Exception.Response.StatusCode -eq 404 -or $_.Exception.StatusCode -eq 404)) { return $null }
+            throw
+        }
+        if ($page -eq 0 -and $resp.StatusCode -eq 404) { return $null }
+        if ($resp.StatusCode -lt 200 -or $resp.StatusCode -ge 300) { throw "Azure Resource Manager returned HTTP $($resp.StatusCode)." }
+        $body = $resp.Content | ConvertFrom-Json -Depth 20 -ErrorAction Stop
+        if (-not $body.PSObject.Properties['value']) { return $body }
+        foreach ($item in $body.value) { $items.Add($item) }
+        if (-not $body.nextLink) { return [pscustomobject]@{ value = $items.ToArray() } }
+        $next = [uri]$body.nextLink
+        if ($next.Scheme -ne 'https' -or $next.Host -ne 'management.azure.com' -or $next.Port -ne 443 -or $next.UserInfo) {
+            throw 'ARM returned an untrusted pagination URL.'
+        }
+        $requestPath = $next.PathAndQuery
+    }
+    throw 'ARM pagination exceeded 100 pages; refusing to evaluate incomplete evidence.'
+}
+
+function Test-XdrgConnection {
+    <# .SYNOPSIS Check a connection without authenticating or emitting context objects. #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([ValidateSet('Graph', 'Azure', 'ExchangeOnline')] [string] $Service)
+    $connected = switch ($Service) {
+        'Graph' { (Get-Command Get-MgContext -ErrorAction SilentlyContinue) -and ($null -ne (Get-MgContext -ErrorAction Stop)) }
+        'Azure' { (Get-Command Get-AzContext -ErrorAction SilentlyContinue) -and ($null -ne (Get-AzContext -ErrorAction Stop)) }
+        'ExchangeOnline' {
+            (Get-Command Get-ConnectionInformation -ErrorAction SilentlyContinue) -and
+            @((Get-ConnectionInformation -ErrorAction Stop) | Where-Object State -EQ 'Connected').Count -gt 0
+        }
+
+    }
+    if (-not $connected) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Connect to $Service before collecting this evidence."
+    }
+    return [bool]$connected
+}
+
+function Assert-XdrgEvidenceError {
+    <# .SYNOPSIS Preserve Maester/Pester control-flow exceptions intercepted by an evidence catch. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [System.Management.Automation.ErrorRecord] $ErrorRecord)
+    if ($ErrorRecord.FullyQualifiedErrorId -match 'MaesterTestSkipped|PesterTestSkipped|PesterTestInconclusive|PesterTestPending') {
+        throw $ErrorRecord
+    }
 }
 
 function Get-XdrgEvidenceName {
@@ -224,17 +282,17 @@ function Get-XdrgEvidenceName {
     param([Parameter(Mandatory)] $Evidence)
     $type = ([string]$Evidence['@odata.type']) -replace '^#microsoft\.graph\.security\.', '' -replace 'Evidence$', ''
     $name = switch ($type) {
-        'file'           { $Evidence.fileDetails.fileName }
-        'process'        { $Evidence.imageFile.fileName }
-        'device'         { $Evidence.deviceDnsName }
-        'user'           { $Evidence.userAccount.userPrincipalName }
-        'mailbox'        { $Evidence.primaryAddress }
-        'analyzedMessage'{ $Evidence.subject }
-        'url'            { $Evidence.url }
-        'ip'             { $Evidence.ipAddress }
-        'registryKey'    { $Evidence.registryKey }
-        'registryValue'  { "$($Evidence.registryKey)\$($Evidence.registryValueName)" }
-        default          { $Evidence.detailedRoles -join ', ' }
+        'file' { $Evidence.fileDetails.fileName }
+        'process' { $Evidence.imageFile.fileName }
+        'device' { $Evidence.deviceDnsName }
+        'user' { $Evidence.userAccount.userPrincipalName }
+        'mailbox' { $Evidence.primaryAddress }
+        'analyzedMessage' { $Evidence.subject }
+        'url' { $Evidence.url }
+        'ip' { $Evidence.ipAddress }
+        'registryKey' { $Evidence.registryKey }
+        'registryValue' { "$($Evidence.registryKey)\$($Evidence.registryValueName)" }
+        default { $Evidence.detailedRoles -join ', ' }
     }
     return [pscustomobject]@{ Type = $type; Name = [string]$name }
 }

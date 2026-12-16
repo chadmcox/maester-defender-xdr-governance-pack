@@ -1,10 +1,12 @@
-Checks that Defender XDR incidents, alerts and raw hunting data are **kept in your SIEM long enough** to investigate an intrusion that is found late. Advanced Hunting keeps 30 days of raw data; most breaches are discovered later than that.
+Checks that Defender XDR tables and retention are **configured in your SIEM** to support investigation. This is an ARM configuration check, not evidence that recent events have arrived.
 
 The test reads your Microsoft Sentinel workspace through Azure Resource Manager:
 
 * Microsoft Sentinel is onboarded on the workspace (`onboardingStates/default`).
-* The **Microsoft Defender XDR** data connector (`MicrosoftThreatProtection`) is present. When Sentinel is onboarded to the Defender portal this connector is set up automatically.
-* Each table in `RequiredTables` exists in the workspace and keeps at least `MinAnalyticsRetentionDays` of analytics retention and `MinTotalRetentionDays` of total retention (analytics plus long-term / data lake). A table that is missing is not being streamed.
+* The **Microsoft Defender XDR** data connector (`MicrosoftThreatProtection`) is present with at least one enabled data type.
+* Each table in `RequiredTables` exists with an Analytics plan and at least `MinAnalyticsRetentionDays` of analytics retention and `MinTotalRetentionDays` of total retention. Inherited retention is resolved against the workspace/table.
+
+Table existence and connector configuration do not prove ingestion freshness or that every requested event stream is enabled. Verify stream selections and recent events separately in your operational monitoring.
 
 Set `GlobalSettings` › `Xdrg.SentinelWorkspaceResourceId` to the workspace resource ID, and connect Azure with `Connect-Maester -Service Azure` (or `Connect-AzAccount`) using an identity with **Reader** (or **Log Analytics Reader**) on the workspace. Without the setting the test is skipped.
 
